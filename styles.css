@@ -269,6 +269,19 @@ html[lang="zh"] .post-subtitle {
   color: var(--ink);
 }
 
+.post-meta-bar .pm-link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+
+.post-meta-bar .pm-link:hover {
+  color: #256670;
+  text-decoration-color: #256670;
+}
+
 .post-meta-bar .pm-sep {
   color: var(--line-strong);
   user-select: none;
