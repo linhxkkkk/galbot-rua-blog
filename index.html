@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Galbot-RUA: Staged Code Execution for Serial &amp; Streaming Robot-Use Agents</title>
+  <meta name="description" content="Galbot-RUA is a zero-training runtime for off-the-shelf VLMs over a unified embodied code interface, supporting high-precision Serial execution (95.7% #1 on RoboDojo, 59.33 eqPBW on RoboColiseum II) and 3.0x faster guarded Streaming execution across five simulation benchmarks and two physical robots." />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Galbot-RUA: Staged Code Execution for Serial &amp; Streaming Robot-Use Agents" />
+  <meta property="og:description" content="Zero-training staged Python execution for general-purpose VLMs: 95.7% #1 on RoboDojo, 59.33 eqPBW on RoboColiseum II, 3.0x streaming speedup with 10 Hz local CPU Guard, and zero-shot Galbot G3 &amp; ARX-X5 deployments." />
+  <meta property="og:url" content="https://linhxkkkk.github.io/galbot-rua-blog/" />
+  <meta property="og:image" content="https://linhxkkkk.github.io/galbot-rua-blog/media/paper_figs/fig1_overview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Galbot-RUA: Staged Code Execution for Serial &amp; Streaming Robot-Use Agents" />
+  <meta name="twitter:description" content="Zero-training staged Python execution for general-purpose VLMs across 5 benchmarks, 8 embodiments, and 2 real robots." />
+  <meta name="twitter:image" content="https://linhxkkkk.github.io/galbot-rua-blog/media/paper_figs/fig1_overview.png" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141413'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='system-ui,sans-serif' font-size='34' font-weight='700' fill='%23FAF9F5'%3EG%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css?v=20261230j" />
+</head>
+<body>
+
+  <!-- ==================== MINIMALIST TOP HEADER ==================== -->
+  <header class="top-nav">
+    <div class="nav-wrap">
+      <a href="#top" class="brand-link" aria-label="Galbot">
+        <img src="media/brand/galbot_logo.png" alt="GALBOT" class="brand-logo" />
+      </a>
+    </div>
+  </header>
+
+  <!-- ==================== CLAUDE-MINIMALIST 3-COLUMN SHELL ==================== -->
+  <main class="blog-shell" id="top">
+
+    <!-- Left Hairline-Separated Numbered TOC Rail (01..07) -->
+    <aside class="toc-rail" aria-label="Table of contents">
+      <ul class="toc-list" id="toc-list">
+        <li><a href="#overview" class="toc-link active"><span class="toc-num">01</span><span data-en="Introduction" data-zh="引言与核心问题">Introduction</span></a></li>
+        <li><a href="#interface" class="toc-link"><span class="toc-num">02</span><span data-en="Unified embodied code interface" data-zh="统一具身代码接口">Unified embodied code interface</span></a></li>
+        <li><a href="#streaming" class="toc-link"><span class="toc-num">03</span><span data-en="Streaming execution" data-zh="流式执行">Streaming execution</span></a></li>
+        <li><a href="#experiments" class="toc-link"><span class="toc-num">04</span><span data-en="Benchmark evaluation" data-zh="仿真基准评测">Benchmark evaluation</span></a></li>
+        <li><a href="#real-world" class="toc-link"><span class="toc-num">05</span><span data-en="Physical autonomy" data-zh="真机自主操作">Physical autonomy</span></a></li>
+        <li><a href="#conclusion" class="toc-link"><span class="toc-num">06</span><span data-en="Summary" data-zh="总结">Summary</span></a></li>
+        <li><a href="#citation" class="toc-link"><span class="toc-num">07</span><span data-en="Citation" data-zh="引用格式 (Citation)">Citation</span></a></li>
+      </ul>
+    </aside>
+
+    <!-- ==================== CENTERED DISPLAY HERO ==================== -->
+    <header class="post-header" id="overview">
+      <h1
+        class="post-title"
+        data-en="Galbot-RUA: Staged Code Execution for Serial &amp; Streaming Robot-Use Agents"
+        data-zh="Galbot-RUA：面向串行与流式机器人智能体的分段代码执行"
+      >
+        Galbot-RUA: Staged Code Execution for Serial &amp; Streaming Robot-Use Agents
+      </h1>
+
+      <!-- Horizontal Metadata Bar Directly Below Title -->
+      <div class="post-meta-bar" aria-label="Article metadata">
+        <span class="pm-item"><b data-en="Published" data-zh="发布日期">Published</b> <span data-en="Dec 30, 2026" data-zh="2026-12-30">Dec 30, 2026</span></span>
+        <span class="pm-sep">·</span>
+        <span class="pm-item"><b data-en="Authors" data-zh="研究团队">Authors</b> <span data-en="Galbot Large Model Department" data-zh="银河通用大模型部">Galbot Large Model Department</span></span>
+        <span class="pm-sep">·</span>
+        <span class="pm-item"><b data-en="Code" data-zh="代码">Code</b> <span data-en="Galbot-RUA (Serial) coming soon" data-zh="Galbot-RUA (Serial) 即将开源">Galbot-RUA (Serial) coming soon</span></span>
+      </div>
+    </header>
+
+    <!-- ==================== HERO FIGURE 1 RIGHT ABOVE THE FOLD ==================== -->
+    <figure class="breakout breakout-hero">
+      <div class="fig-mat">
+        <div class="nfig" id="nfig-1"></div>
+      </div>
+      <figcaption class="fig-caption">
+        <span class="fig-num">FIGURE 1</span>
+        <span
+          data-en-html="<strong>Overview of Galbot-RUA.</strong> (a) Dual-mode execution over one VLM, shared KV prefix, and unified code interface (click videos to enlarge). (b) Accuracy vs. speedup across the four wall-clock timed benchmarks. (c) Headline scores across all five benchmarks."
+          data-zh-html="<strong>Galbot-RUA 总览。</strong> (a) 单一 VLM 与共享 KV 前缀上的双模式执行（点击视频可放大）。(b) 四项实时计时基准的准确率与加速比前沿。(c) 五大基准综合得分。"
+        >
+          <strong>Overview of Galbot-RUA.</strong> (a) Dual-mode execution over one VLM, shared KV prefix, and unified code interface (click videos to enlarge). (b) Accuracy vs. speedup across the four wall-clock timed benchmarks. (c) Headline scores across all five benchmarks.
+        </span>
+      </figcaption>
+    </figure>
+
+    <!-- ==================== LEAD NARRATIVE ==================== -->
+    <div class="hero-stage-wrap">
+      <article class="prose">
+
+        <p
+          data-en-html="<strong>Robot-use agents (RUAs)</strong> control robots through a software code or tool interface driven by a general-purpose VLM, transferring across morphologies and tasks without embodiment-specific demonstrations."
+          data-zh-html="<strong>机器人使用智能体（RUAs）</strong>由通用 VLM 通过软件代码或工具接口直接驱动机器人，无需采集本体专属示范即可跨构型与任务迁移。"
+        >
+          <strong>Robot-use agents (RUAs)</strong> control robots through a software code or tool interface driven by a general-purpose VLM, transferring across morphologies and tasks without embodiment-specific demonstrations.
+        </p>
+
+        <aside
+          class="sidenote"
+          id="sn-1"
+          data-en-html="<sup>1</sup> <u>RoboDojo Agent Track</u> (median 56.5 turns under Direct-EEF) and RoboCasa365 (53.0 turns)."
+          data-zh-html="<sup>1</sup> 来自 <u>RoboDojo 官方榜单</u>（Direct-EEF 中位 56.5 轮）及 RoboCasa365（53.0 轮）。"
+        >
+          <sup>1</sup> <u>RoboDojo Agent Track</u> (median 56.5 turns under Direct-EEF) and RoboCasa365 (53.0 turns).
+        </aside>
+
+        <aside
+          class="sidenote"
+          id="sn-2"
+          data-en-html="<sup>2</sup> Measured on <code>GPT-6.3-Astra</code> past 90% KV-cache hit: ~5 s on low-effort calls and 10 to 13 s TTFT on deep turns."
+          data-zh-html="<sup>2</sup> 实测 <code>GPT-6.3-Astra</code> 在 KV 命中率 &gt; 90% 下：轻量调用约 5 秒，深度规划首字延迟（TTFT）10 到 13 秒。"
+        >
+          <sup>2</sup> Measured on <code>GPT-6.3-Astra</code> past 90% KV-cache hit: ~5 s on low-effort calls and 10 to 13 s TTFT on deep turns.
+        </aside>
+
+        <p
+          data-en-html="Two bottlenecks still block physical deployment. Predicting raw end-effector poses (<code>Direct-EEF</code>) loses sub-centimeter accuracy and breaks across kinematics; meanwhile, long-horizon tasks require <strong>50+ cloud VLM round-trips</strong><a class=&quot;sn-ref&quot; href=&quot;#sn-1&quot; data-sn=&quot;sn-1&quot;>1</a>, idling the robot <strong>5 to 13 s per turn</strong><a class=&quot;sn-ref&quot; href=&quot;#sn-2&quot; data-sn=&quot;sn-2&quot;>2</a>."
+          data-zh-html="落到真实硬件仍受限于两大瓶颈：逐轮直出原始末端位姿（<code>Direct-EEF</code>）会损失亚厘米精度且难以跨构型迁移；长程任务往往需往返云端 <strong>VLM 50 余次</strong><a class=&quot;sn-ref&quot; href=&quot;#sn-1&quot; data-sn=&quot;sn-1&quot;>1</a>，每轮阻塞停等 <strong>5 到 13 秒</strong><a class=&quot;sn-ref&quot; href=&quot;#sn-2&quot; data-sn=&quot;sn-2&quot;>2</a>。"
+        >
+          Two bottlenecks still block physical deployment. Predicting raw end-effector poses (<code>Direct-EEF</code>) loses sub-centimeter accuracy and breaks across kinematics; meanwhile, long-horizon tasks require <strong>50+ cloud VLM round-trips</strong><a class="sn-ref" href="#sn-1" data-sn="sn-1">1</a>, idling the robot <strong>5 to 13 s per turn</strong><a class="sn-ref" href="#sn-2" data-sn="sn-2">2</a>.
+        </p>
+
+        <aside
+          class="sidenote"
+          id="sn-3"
+          data-en-html="<sup>3</sup> Auxiliary cloud VLM watcher cost reported by <u>XR-Harness</u> (~3.6k tok/min, 2 to 4 s)."
+          data-zh-html="<sup>3</sup> <u>XR-Harness</u> 报告的辅助云端监控开销（约 3.6k tok/min，延迟 2 到 4 秒）。"
+        >
+          <sup>3</sup> Auxiliary cloud VLM watcher cost reported by <u>XR-Harness</u> (~3.6k tok/min, 2 to 4 s).
+        </aside>
+
+        <p
+          data-en-html="We present <strong>Galbot-RUA</strong>, a zero-training runtime for off-the-shelf VLMs over a <strong>unified embodied code interface</strong>. Instead of guessing 6-DoF poses turn by turn, the VLM writes multi-step Python inside a persistent workspace with local 3D grounding (SAM 3.1) and IK checks over an append-only shared KV cache. To hide cloud wait without executing stale queues on hardware, Galbot-RUA overlaps staged execution and retraction lookahead with <strong>10 Hz local CPU Guard checks</strong> derived from code intent, avoiding the 2 to 4 s delay and ~<code>3.6k</code> tok/min cost of a cloud watcher<a class=&quot;sn-ref&quot; href=&quot;#sn-3&quot; data-sn=&quot;sn-3&quot;>3</a>."
+          data-zh-html="我们提出零策略训练的 <strong>Galbot-RUA</strong>，让现成通用 VLM 通过<strong>统一具身代码接口</strong>控制机器人。模型不再逐轮猜测 6-DoF 位姿，而是在持久化 Python 工作区内编写多步程序，结合本地 SAM 3.1 三维定位、IK 预检与追加式共享 KV 缓存。为隐藏云端停等又避免盲目执行过期队列，Galbot-RUA 将分段流式执行、回撤前瞻与基于代码意图的 <strong>10 Hz 本地 CPU Guard</strong> 结合，免去云端监控 2 到 4 秒延迟与每分钟约 <code>3.6k</code> Token 开销<a class=&quot;sn-ref&quot; href=&quot;#sn-3&quot; data-sn=&quot;sn-3&quot;>3</a>。"
+        >
+          We present <strong>Galbot-RUA</strong>, a zero-training runtime for off-the-shelf VLMs over a <strong>unified embodied code interface</strong>. Instead of guessing 6-DoF poses turn by turn, the VLM writes multi-step Python inside a persistent workspace with local 3D grounding (SAM 3.1) and IK checks over an append-only shared KV cache. To hide cloud wait without executing stale queues on hardware, Galbot-RUA overlaps staged execution and retraction lookahead with <strong>10 Hz local CPU Guard checks</strong> derived from code intent, avoiding the 2 to 4 s delay and ~<code>3.6k</code> tok/min cost of a cloud watcher<a class="sn-ref" href="#sn-3" data-sn="sn-3">3</a>.
+        </p>
+
+        <aside
+          class="sidenote"
+          id="sn-4"
+          data-en-html="<sup>4</sup> <u>eqPBW</u>: official RoboColiseum II metric across 50 tasks and four physics engines."
+          data-zh-html="<sup>4</sup> <u>eqPBW</u>：RoboColiseum II 官方综合指标，覆盖 50 项任务与四类物理引擎。"
+        >
+          <sup>4</sup> <u>eqPBW</u>: official RoboColiseum II metric across 50 tasks and four physics engines.
+        </aside>
+
+        <p
+          data-en-html="One VLM and runtime support two modes: <code>Galbot-RUA (Serial)</code> verifies each turn for peak precision (<strong>96.73 Score / 95.65% SR</strong>, #1 on RoboDojo; <strong>59.33 eqPBW</strong><a class=&quot;sn-ref&quot; href=&quot;#sn-4&quot; data-sn=&quot;sn-4&quot;>4</a> on RoboColiseum II, ahead of <code>GPT-Ada</code> at 58.40), while <code>Galbot-RUA (Streaming)</code> averages <strong>93.3%</strong> at <strong>3.0×</strong> speedup across four wall-clock timed benchmarks (<strong>2.0×</strong> over Serial). Both run zero-shot on real <strong>Galbot G3</strong> and <strong>dual-arm ARX-X5</strong> robots."
+          data-zh-html="同一基座与运行时支持双模式：<code>Galbot-RUA (Serial)</code> 逐轮核验追求精度上限（RoboDojo <strong>96.73 分 / 95.65% 成功率</strong>榜首；RoboColiseum II <strong>59.33 eqPBW</strong><a class=&quot;sn-ref&quot; href=&quot;#sn-4&quot; data-sn=&quot;sn-4&quot;>4</a>，超越 <code>GPT-Ada</code> 的 58.40）；<code>Galbot-RUA (Streaming)</code> 在四项实时计时基准上取得 <strong>93.3%</strong> 成功率与 <strong>3.0×</strong> 加速（较 Serial 快 <strong>2.0×</strong>）。整套运行时直接零样本迁移至真实 <strong>Galbot G3</strong> 与<strong>双臂 ARX-X5</strong>。"
+        >
+          One VLM and runtime support two modes: <code>Galbot-RUA (Serial)</code> verifies each turn for peak precision (<strong>96.73 Score / 95.65% SR</strong>, #1 on RoboDojo; <strong>59.33 eqPBW</strong><a class="sn-ref" href="#sn-4" data-sn="sn-4">4</a> on RoboColiseum II, ahead of <code>GPT-Ada</code> at 58.40), while <code>Galbot-RUA (Streaming)</code> averages <strong>93.3%</strong> at <strong>3.0×</strong> speedup across four wall-clock timed benchmarks (<strong>2.0×</strong> over Serial). Both run zero-shot on real <strong>Galbot G3</strong> and <strong>dual-arm ARX-X5</strong> robots.
+        </p>
+      </article>
+    </div>
+
+    <!-- ==================== SECTION 2: UNIFIED EMBODIED CODE INTERFACE ==================== -->
+    <article class="prose" id="interface">
+      <h2
+        data-en="Unified embodied code interface"
+        data-zh="统一具身代码接口"
+      >
+        Unified embodied code interface
+      </h2>
+
+      <aside
+        class="sidenote"
+        id="sn-5"
+        data-en-html="<sup>5</sup> Powered by frozen <u>SAM 3.1</u> (Carion et al., 2025) with calibrated RGB-D back-projection or multi-view RGB triangulation."
+        data-zh-html="<sup>5</sup> 底层采用冻结 <u>SAM 3.1</u>（Carion 等，2025），自动适配标定 RGB-D 反投影或多视角 RGB 射线三角化。"
+      >
+        <sup>5</sup> Powered by frozen <u>SAM 3.1</u> (Carion et al., 2025) with calibrated RGB-D back-projection or multi-view RGB triangulation.
+      </aside>
+
+      <p
+        data-en-html="Both modes share one task-agnostic interface using standard <code>python</code> and <code>finish</code> tool calls. Each turn exposes four inputs: a static embodiment contract <code>M<sup>r</sup></code> (frames, kinematics, cameras, sensors, and mode flag <code>I<sub>async</sub> ∈ {0, 1}</code>), timestamped images and joint telemetry, a persistent Python workspace, and an append-only history. Separating measured observations from issued code keeps sent commands from being mistaken for physical outcomes, while local 3D grounding (<code>locate</code><a class=&quot;sn-ref&quot; href=&quot;#sn-5&quot; data-sn=&quot;sn-5&quot;>5</a>), IK checks (<code>reach</code>), and bound poses persist across turns."
+        data-zh-html="两种模式共用同一套任务无关接口，仅使用标准 <code>python</code> 与 <code>finish</code> 工具调用。每轮提供四类输入：静态本体契约 <code>M<sup>r</sup></code>（坐标系、运动学、相机、传感能力与模式标志 <code>I<sub>async</sub> ∈ {0, 1}</code>）、带时间戳的图像与关节遥测、持久化 Python 工作区及追加式历史。实测观测与已发代码分离，防止把指令误作结果；本地三维定位（<code>locate</code><a class=&quot;sn-ref&quot; href=&quot;#sn-5&quot; data-sn=&quot;sn-5&quot;>5</a>）、IK 预检（<code>reach</code>）与物体位姿变量均在工作区内跨轮常驻。"
+      >
+        Both modes share one task-agnostic interface using standard <code>python</code> and <code>finish</code> tool calls. Each turn exposes four inputs: a static embodiment contract <code>M<sup>r</sup></code> (frames, kinematics, cameras, sensors, and mode flag <code>I<sub>async</sub> ∈ {0, 1}</code>), timestamped images and joint telemetry, a persistent Python workspace, and an append-only history. Separating measured observations from issued code keeps sent commands from being mistaken for physical outcomes, while local 3D grounding (<code>locate</code><a class="sn-ref" href="#sn-5" data-sn="sn-5">5</a>), IK checks (<code>reach</code>), and bound poses persist across turns.
+      </p>
+
+      <!-- Warm-Stone Code Card -->
+      <div class="harness-code-card">
+        <div class="hc-head">
+          <span>persistent_workspace.py</span>
+          <span data-en="Staged Python · Local 3D &amp; IK Pre-Check" data-zh="分段有状态 Python · 本地三维定位与 IK 预检">Staged Python · Local 3D &amp; IK Pre-Check</span>
+        </div>
+        <pre class="hc-pre"><code><span class="c-stage"># @stage</span> localize_and_verify_ik  <span class="c-cmt"># Local 3D + IK check before motion</span>
+p_cup = <span class="c-fn">triangulate</span>(<span class="c-str">"measuring_cup"</span>, cams=[<span class="c-str">"head"</span>, <span class="c-str">"left_wrist"</span>])
+p_pot = <span class="c-fn">locate</span>(<span class="c-str">"rice_cooker_inner_pot"</span>)
+<span class="c-kw">assert</span> <span class="c-fn">reach</span>(arm=<span class="c-str">"left"</span>, pose=p_cup + [0, 0, 0.08]), <span class="c-str">"IK unreachable"</span>
+
+<span class="c-stage"># @stage</span> approach_and_scoop      <span class="c-cmt"># Auto-arms Target Tracking + Gripper Check</span>
+<span class="c-fn">move_to</span>(arm=<span class="c-str">"left"</span>, pose=p_cup, grip=0.0)
+<span class="c-fn">set_gripper</span>(arm=<span class="c-str">"left"</span>, close=1.0)
+
+<span class="c-stage"># @stage</span> pour_into_inner_pot     <span class="c-cmt"># Scene mutation -&gt; auto-mutes visual diff</span>
+<span class="c-guard"># @guard</span> hold(left)
+<span class="c-fn">pour</span>(arm=<span class="c-str">"left"</span>, target=p_pot, tilt_deg=115)
+
+<span class="c-stage"># @stage</span> retract_home            <span class="c-cmt"># Safe window -&gt; shared-KV Fast Lookahead</span>
+<span class="c-fn">home</span>(arm=<span class="c-str">"left"</span>)</code></pre>
+      </div>
+
+      <h3
+        data-en="Cross-embodiment adapter and three physical contracts"
+        data-zh="跨本体薄适配层与三类物理契约"
+      >
+        Cross-embodiment adapter and three physical contracts
+      </h3>
+
+      <p
+        data-en-html="Every simulator and robot exposes one <strong>thin adapter</strong> with four operations: read frames and joints, query 3D geometry, run persistent Python, and cancel motion in <code>&lt; 32 ms</code>. Above it, <code>M<sup>r</sup></code> binds tools across three contracts:"
+        data-zh-html="每个仿真器与真机仅暴露四项操作的<strong>薄适配层</strong>：读取图像与关节状态、查询三维几何、运行持久化 Python、<code>&lt; 32 ms</code> 急停取消。其上由 <code>M<sup>r</sup></code> 自动绑定三类契约工具："
+      >
+        Every simulator and robot exposes one <strong>thin adapter</strong> with four operations: read frames and joints, query 3D geometry, run persistent Python, and cancel motion in <code>&lt; 32 ms</code>. Above it, <code>M<sup>r</sup></code> binds tools across three contracts:
+      </p>
+
+      <ul>
+        <li
+          data-en-html="<strong>Parallel grippers:</strong> Decouples wrist flanges from fingertip centers, supports rigid tool-tip pivots (<code>tool</code>), and flags contact-measured vs. command-only jaw widths (e.g., RoboTwin 2.0) to prevent false empty-grasp alerts."
+          data-zh-html="<strong>平行夹爪：</strong>解耦腕部法兰与指尖接触中心，支持刚性工具枢轴（<code>tool</code>），并标明实测指宽与仅指令开度（如 RoboTwin 2.0）以防误报空爪。"
+        >
+          <strong>Parallel grippers:</strong> Decouples wrist flanges from fingertip centers, supports rigid tool-tip pivots (<code>tool</code>), and flags contact-measured vs. command-only jaw widths (e.g., RoboTwin 2.0) to prevent false empty-grasp alerts.
+        </li>
+        <li
+          data-en-html="<strong>Mobile whole-body:</strong> Separates clearance-checked navigation (<code>navigate_to</code>, <code>move_base</code>) from local reachability repositioning (<code>reposition_for_reach</code>) on RoboCasa365, Mobile G2, and Galbot G3."
+          data-zh-html="<strong>移动全身：</strong>在 RoboCasa365、Mobile G2 与 Galbot G3 上区分净空导航（<code>navigate_to</code>、<code>move_base</code>）与局部可达域重定位（<code>reposition_for_reach</code>）。"
+        >
+          <strong>Mobile whole-body:</strong> Separates clearance-checked navigation (<code>navigate_to</code>, <code>move_base</code>) from local reachability repositioning (<code>reposition_for_reach</code>) on RoboCasa365, Mobile G2, and Galbot G3.
+        </li>
+        <li
+          data-en-html="<strong>20-DoF dexterous hands:</strong> Pairs 6-DoF wrist poses with six grasp synergies (<code>set_hand</code>), palm orientation (<code>hand_quat</code>), and joint-lag grasp checks (<code>flush</code>) on RoboColiseum II Wuji hands."
+          data-zh-html="<strong>20 自由度灵巧手：</strong>面向 RoboColiseum II Wuji 灵巧手，结合 6-DoF 腕部位姿、6 组抓握协同（<code>set_hand</code>）、掌指朝向（<code>hand_quat</code>）与关节滞后抓持检测（<code>flush</code>）。"
+        >
+          <strong>20-DoF dexterous hands:</strong> Pairs 6-DoF wrist poses with six grasp synergies (<code>set_hand</code>), palm orientation (<code>hand_quat</code>), and joint-lag grasp checks (<code>flush</code>) on RoboColiseum II Wuji hands.
+        </li>
+      </ul>
+
+      <p
+        data-en-html="3D queries use depth back-projection on RGB-D platforms and multi-view RGB triangulation on RGB-only setups (RoboDojo, Newton/libuipc, Galbot G3, ARX-X5)."
+        data-zh-html="三维查询在 RGB-D 平台采用深度反投影，在纯 RGB 平台（RoboDojo、Newton/libuipc、Galbot G3、ARX-X5）自动切换多视角三角化。"
+      >
+        3D queries use depth back-projection on RGB-D platforms and multi-view RGB triangulation on RGB-only setups (RoboDojo, Newton/libuipc, Galbot G3, ARX-X5).
+      </p>
+
+      <h3
+        data-en="Persistent programs and append-only shared KV"
+        data-zh="持久化程序与追加式共享 KV 缓存"
+      >
+        Persistent programs and append-only shared KV
+      </h3>
+
+      <aside
+        class="sidenote"
+        id="sn-6"
+        data-en-html="<sup>6</sup> Cuts median turns up to 3.9× under Serial on <u>LIBERO-PRO</u>."
+        data-zh-html="<sup>6</sup> 在 <u>LIBERO-PRO</u> 串行模式下中位轮次最多减少 3.9×。"
+      >
+        <sup>6</sup> Cuts median turns up to 3.9× under Serial on <u>LIBERO-PRO</u>.
+      </aside>
+
+      <p
+        data-en-html="Packing alignment, descent, closure, and lift into persistent Python cuts median turns by <strong>1.9× to 2.7×</strong> on long-horizon benchmarks over atomic <code>Direct-EEF</code><a class=&quot;sn-ref&quot; href=&quot;#sn-6&quot; data-sn=&quot;sn-6&quot;>6</a> (53.0 to 56.5 turns on RoboCasa365 and RoboDojo). Pinning tool schemas and <code>M<sup>r</sup></code> in an immutable prefix while appending observations at the tail sustains an <strong>89.8% to 95.3% KV-cache hit rate past Turn 40</strong>."
+        data-zh-html="将对准、下探、闭合与抬升打包进持久化 Python，较原子化 <code>Direct-EEF</code>（RoboCasa365 与 RoboDojo 中位 53.0 到 56.5 轮）在长程基准上将中位轮次减少 <strong>1.9× 到 2.7×</strong><a class=&quot;sn-ref&quot; href=&quot;#sn-6&quot; data-sn=&quot;sn-6&quot;>6</a>。固定不可变前缀并仅在尾部追加观测，使第 40 轮后稳态 KV 命中率保持在 <strong>89.8% 到 95.3%</strong>。"
+      >
+        Packing alignment, descent, closure, and lift into persistent Python cuts median turns by <strong>1.9× to 2.7×</strong> on long-horizon benchmarks over atomic <code>Direct-EEF</code><a class="sn-ref" href="#sn-6" data-sn="sn-6">6</a> (53.0 to 56.5 turns on RoboCasa365 and RoboDojo). Pinning tool schemas and <code>M<sup>r</sup></code> in an immutable prefix while appending observations at the tail sustains an <strong>89.8% to 95.3% KV-cache hit rate past Turn 40</strong>.
+      </p>
+    </article>
+
+    <!-- NATIVE WARM-IVORY FIGURE 2 + COLLAPSIBLE TABLES 1 & 2 (FLOWING ARROWS + CLICKABLE ROBODOJO VIDEO) -->
+    <figure class="breakout">
+      <div class="fig-mat">
+        <div class="nfig" id="nfig-2"></div>
+
+        <details class="paper-details">
+          <summary data-en="Expand framework comparison &amp; modular Python tool bindings (Tables 1 &amp; 2)" data-zh="展开查看代表性 RUA 框架对比与模块化 Python 工具组映射（表 1 &amp; 表 2）">
+            Expand framework comparison &amp; modular Python tool bindings (Tables 1 &amp; 2)
+          </summary>
+          <div class="details-body">
+            <div class="table-caption" data-en-html="<strong>Table 1 | Representative robot-use agent frameworks.</strong>" data-zh-html="<strong>表 1 | 代表性机器人使用智能体（RUA）框架对比。</strong>"><strong>Table 1 | Representative robot-use agent frameworks.</strong></div>
+            <div class="table-scroll" style="margin-bottom:16px;">
+              <table class="blog-table">
+                <thead>
+                  <tr>
+                    <th data-en="Framework" data-zh="框架方法">Framework</th>
+                    <th data-en="Action Interface" data-zh="动作接口">Action Interface</th>
+                    <th data-en="Execution Mode" data-zh="执行模式">Execution Mode</th>
+                    <th data-en="Online Verification" data-zh="在线状态校验">Online Verification</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Direct-EEF (Atomic)</td>
+                    <td data-en="Raw numerical EEF poses" data-zh="原始末端数值位姿">Raw numerical EEF poses</td>
+                    <td data-en="Blocking serial" data-zh="阻塞式串行">Blocking serial</td>
+                    <td data-en="Planner self-check" data-zh="规划器下一轮自检">Planner self-check</td>
+                  </tr>
+                  <tr>
+                    <td>PEAR / Fast-RUA</td>
+                    <td data-en="Post-trained native poses" data-zh="后训练原生位姿输出">Post-trained native poses</td>
+                    <td data-en="Fast turn-based" data-zh="快速轮次式">Fast turn-based</td>
+                    <td data-en="Learned policy prior" data-zh="微调策略先验">Learned policy prior</td>
+                  </tr>
+                  <tr>
+                    <td>Harness VLA</td>
+                    <td data-en="Frozen VLA + skill wrappers" data-zh="冻结 VLA + 技能封装">Frozen VLA + skill wrappers</td>
+                    <td data-en="Blocking serial" data-zh="阻塞式串行">Blocking serial</td>
+                    <td data-en="Memory &amp; heuristic rules" data-zh="记忆与启发式规则">Memory &amp; heuristic rules</td>
+                  </tr>
+                  <tr>
+                    <td>X-Harness / XR-Harness</td>
+                    <td data-en="Unified embodiment primitives" data-zh="统一具身原语">Unified embodiment primitives</td>
+                    <td data-en="Serial / async monitor" data-zh="串行 / 异步监控">Serial / async monitor</td>
+                    <td data-en="Aux cloud VLM (~3.6k tok/min, 2–4 s)" data-zh="辅助云端 VLM (~3.6k tok/min, 2–4 s)">Aux cloud VLM (~3.6k tok/min, 2–4 s)</td>
+                  </tr>
+                  <tr>
+                    <td>SpecRUA / StreamRUA</td>
+                    <td data-en="Local drafter / single-line DSL" data-zh="本地起草小模型 / 单行动作 DSL">Local drafter / single-line DSL</td>
+                    <td data-en="Concurrent / full-duplex" data-zh="并发投机 / 全双工流式">Concurrent / full-duplex</td>
+                    <td data-en="Commit-time 3D checks" data-zh="提交时刻 3D 校验">Commit-time 3D checks</td>
+                  </tr>
+                  <tr class="row-ours-strong">
+                    <td data-en="Galbot-RUA (Ours)" data-zh="Galbot-RUA（本文）">Galbot-RUA (Ours)</td>
+                    <td data-en="Staged stateful Python" data-zh="分段有状态 Python 程序">Staged stateful Python</td>
+                    <td data-en="Serial &amp; Streaming (1 VLM)" data-zh="Serial &amp; Streaming 双模（单 VLM）">Serial &amp; Streaming (1 VLM)</td>
+                    <td data-en="Local CPU Guard (0 aux tok)" data-zh="本地 CPU Guard（0 辅助 Token）">Local CPU Guard (0 aux tok)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="table-caption" data-en-html="<strong>Table 2 | Modular tool groups bound automatically from <code>M<sup>r</sup></code>.</strong>" data-zh-html="<strong>表 2 | 由本体契约 <code>M<sup>r</sup></code> 自动挂载的模块化工具组。</strong>"><strong>Table 2 | Modular tool groups bound automatically from <code>M<sup>r</sup></code>.</strong></div>
+            <div class="table-scroll">
+              <table class="blog-table">
+                <thead>
+                  <tr>
+                    <th data-en="Tool Group" data-zh="能力模块分组">Tool Group</th>
+                    <th data-en="Representative Python Calls" data-zh="代表性 Python 函数调用">Representative Python Calls</th>
+                    <th data-en="Target Platforms" data-zh="覆盖平台">Target Platforms</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td data-en="3D Perception &amp; Geometry" data-zh="三维感知与几何查询">3D Perception &amp; Geometry</td>
+                    <td><code>locate</code>, <code>world_map</code>, <code>back_project</code>, <code>triangulate</code>, <code>zoom</code></td>
+                    <td data-en="All 5 sim benchmarks + Galbot G3 &amp; ARX-X5" data-zh="全部 5 大仿真基准 + Galbot G3 &amp; ARX-X5 真机">All 5 sim benchmarks + Galbot G3 &amp; ARX-X5</td>
+                  </tr>
+                  <tr>
+                    <td data-en="Kinematics &amp; Tabletop Arms" data-zh="运动学预检与单/双臂操作">Kinematics &amp; Tabletop Arms</td>
+                    <td><code>reach</code>, <code>tool</code>, <code>move_to</code>, <code>move_both</code>, <code>pick_and_place</code></td>
+                    <td>Franka, AgileX, ARX-X5 / ARX-One, Galbot G3</td>
+                  </tr>
+                  <tr>
+                    <td data-en="Mobile Whole-Body Control" data-zh="移动底盘与全身协调">Mobile Whole-Body Control</td>
+                    <td><code>navigate_to</code>, <code>move_base</code>, <code>reposition_for_reach</code></td>
+                    <td>RoboCasa365 (Mobile Panda), Mobile G2, Galbot G3</td>
+                  </tr>
+                  <tr>
+                    <td data-en="20-DoF Dexterous Hands" data-zh="20-DoF 五指灵巧手控制">20-DoF Dexterous Hands</td>
+                    <td><code>set_hand</code>, <code>hand_quat</code>, <code>move_tip</code>, <code>flush</code></td>
+                    <td data-en="RoboColiseum II (Wuji hands across 4 engines)" data-zh="RoboColiseum II（跨 4 类物理引擎的 Wuji 灵巧手）">RoboColiseum II (Wuji hands across 4 engines)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <figcaption class="fig-caption">
+        <span class="fig-num">FIGURE 2</span>
+        <span
+          data-en-html="<strong>Closed-loop execution over the unified code interface.</strong> On RoboDojo <code>classify_objects</code>, Slow and Fast turns share one KV prefix and run local SAM 3.1 grounding and IK checks before motion (click clip to enlarge)."
+          data-zh-html="<strong>统一具身代码接口闭环流程。</strong> 以 RoboDojo <code>classify_objects</code> 为例：快慢脑共享同一 KV 前缀，在运动前完成本地 SAM 3.1 三维定位与 IK 预检（点击右侧视频放大）。"
+        >
+          <strong>Closed-loop execution over the unified code interface.</strong> On RoboDojo <code>classify_objects</code>, Slow and Fast turns share one KV prefix and run local SAM 3.1 grounding and IK checks before motion (click clip to enlarge).
+        </span>
+      </figcaption>
+    </figure>
+
+    <!-- ==================== SECTION 3: STREAMING EXECUTION ==================== -->
+    <article class="prose" id="streaming">
+      <h2
+        data-en="Streaming execution"
+        data-zh="流式执行"
+      >
+        Streaming execution
+      </h2>
+
+      <aside
+        class="sidenote"
+        id="sn-7"
+        data-en-html="<sup>7</sup> Real-time full-duplex agents rely on runtime scheduling alongside base model capability."
+        data-zh-html="<sup>7</sup> 实时全双工智能体的实用响应速度同样依赖系统级流式调度。"
+      >
+        <sup>7</sup> Real-time full-duplex agents rely on runtime scheduling alongside base model capability.
+      </aside>
+
+      <p
+        data-en-html="Real-time agents like OpenAI's <strong>Skydive</strong><a class=&quot;sn-ref&quot; href=&quot;#sn-7&quot; data-sn=&quot;sn-7&quot;>7</a> show that practical speed requires runtime scheduling, not just stronger models. Rather than splitting visual history across a separate local drafter, Galbot-RUA runs <strong>Slow Brain</strong> (<code>high/max</code>: grounding, tight contact, replanning) and <strong>Fast Brain</strong> (<code>low/none</code>: routine follow-ups) on <strong>one VLM and shared KV prefix</strong>, toggled by <code>I<sub>async</sub> ∈ {0, 1}</code>:"
+        data-zh-html="OpenAI <strong>Skydive</strong><a class=&quot;sn-ref&quot; href=&quot;#sn-7&quot; data-sn=&quot;sn-7&quot;>7</a> 等实时智能体表明，实用速度离不开系统调度。Galbot-RUA 不拆分本地起草小模型，而是在<strong>单一 VLM 与共享 KV 前缀</strong>上切换<strong>慢脑（<code>high/max</code>：定位、紧配接触、重规划）</strong>与<strong>快脑（<code>low/none</code>：常规续写）</strong>，由 <code>I<sub>async</sub> ∈ {0, 1}</code> 控制："
+      >
+        Real-time agents like OpenAI's <strong>Skydive</strong><a class="sn-ref" href="#sn-7" data-sn="sn-7">7</a> show that practical speed requires runtime scheduling, not just stronger models. Rather than splitting visual history across a separate local drafter, Galbot-RUA runs <strong>Slow Brain</strong> (<code>high/max</code>: grounding, tight contact, replanning) and <strong>Fast Brain</strong> (<code>low/none</code>: routine follow-ups) on <strong>one VLM and shared KV prefix</strong>, toggled by <code>I<sub>async</sub> ∈ {0, 1}</code>:
+      </p>
+
+      <ul>
+        <li
+          data-en-html="<strong>Serial (<code>I<sub>async</sub> = 0</code>):</strong> Executes each turn and verifies the resulting frame before replanning, maximizing precision on paused-physics benchmarks (e.g., RoboColiseum II)."
+          data-zh-html="<strong>Serial（<code>I<sub>async</sub> = 0</code>）：</strong>每轮完整执行并核验静止画面后再规划，适合追求极限精度或暂停物理时钟的评测（如 RoboColiseum II）。"
+        >
+          <strong>Serial (<code>I<sub>async</sub> = 0</code>):</strong> Executes each turn and verifies the resulting frame before replanning, maximizing precision on paused-physics benchmarks (e.g., RoboColiseum II).
+        </li>
+        <li
+          data-en-html="<strong>Streaming (<code>I<sub>async</sub> = 1</code>):</strong> Adds two concurrency layers while keeping Python control flow. Intra-turn, a streaming JSON unescaper parses completed <code># @stage</code> blocks via <code>ast.parse</code> and dispatches Stage 1 while later stages decode. Inter-turn, <strong>Fast Lookahead</strong> fires only during layout-preserving windows (<code>retract/home</code> tails, overview-ending transfers, post-release lifts), hiding cloud latency behind arm retraction."
+          data-zh-html="<strong>Streaming（<code>I<sub>async</sub> = 1</code>）：</strong>在保留 Python 控制流下引入两层并发。单轮内由流式 JSON 解析器按 <code>ast.parse</code> 切出完整 <code># @stage</code> 并立即执行 Stage 1；跨轮间仅在不改变布局的窗口（<code>retract/home</code> 尾段、全局视角收尾移动、释物抬升）放行 <strong>Fast Lookahead</strong>，用回撤遮盖云端等待。"
+        >
+          <strong>Streaming (<code>I<sub>async</sub> = 1</code>):</strong> Adds two concurrency layers while keeping Python control flow. Intra-turn, a streaming JSON unescaper parses completed <code># @stage</code> blocks via <code>ast.parse</code> and dispatches Stage 1 while later stages decode. Inter-turn, <strong>Fast Lookahead</strong> fires only during layout-preserving windows (<code>retract/home</code> tails, overview-ending transfers, post-release lifts), hiding cloud latency behind arm retraction.
+        </li>
+      </ul>
+
+      <h3
+        data-en="Phase-bound local CPU verification"
+        data-zh="与代码阶段绑定的本地 CPU 校验"
+      >
+        Phase-bound local CPU verification
+      </h3>
+
+      <p
+        data-en-html="Before motion, a local AST pass pairs stage calls with <code>M<sup>r</sup></code> (alongside optional explicit <code># @guard</code> directives) to arm single-threaded local CPU <strong>Guard</strong> checks (zero GPU, zero auxiliary VLM tokens): gripper checks during grasps and carries, local approach tracking, and forward-kinematics arm masking for knock detection (auto-muted during pours, pushes, or base moves). Any slip, push, or knock aborts active motion and stale streams in <code>&lt; 32 ms</code> for Slow Brain replanning."
+        data-zh-html="运动前，本地 AST 分析器结合阶段调用与 <code>M<sup>r</sup></code>（并支持可选的显式 <code># @guard</code> 声明）自动挂载单线程本地 CPU <strong>Guard</strong> 校验（零 GPU、零额外大模型 Token）：抓持夹爪检测、抵近局部纠偏与正运动学手臂掩码防碰倒（倾倒、推拨与底盘移动时自动静默）。发生滑落、推偏或碰倒即在 <code>&lt; 32 ms</code> 内急停并中止过期流，交慢脑重规划。"
+      >
+        Before motion, a local AST pass pairs stage calls with <code>M<sup>r</sup></code> (alongside optional explicit <code># @guard</code> directives) to arm single-threaded local CPU <strong>Guard</strong> checks (zero GPU, zero auxiliary VLM tokens): gripper checks during grasps and carries, local approach tracking, and forward-kinematics arm masking for knock detection (auto-muted during pours, pushes, or base moves). Any slip, push, or knock aborts active motion and stale streams in <code>&lt; 32 ms</code> for Slow Brain replanning.
+      </p>
+    </article>
+
+    <!-- NATIVE WARM-IVORY INTERACTIVE FIGURE 3 -->
+    <figure class="breakout">
+      <div class="fig-mat">
+        <div class="nfig" id="nfig-3"></div>
+      </div>
+      <figcaption class="fig-caption">
+        <span class="fig-num">FIGURE 3</span>
+        <span
+          data-en-html="<strong>Streaming pipeline and rollout profile on RoboDojo <code>classify_objects</code>.</strong> (a) Staged dispatch, retraction lookahead, and local CPU Guard (click clip to enlarge). (b) Wall-clock timeline: Streaming finishes in <code>221.1 s</code> vs. <code>1,615.7 s</code> Serial (<strong>7.31×</strong>) at 100% success, overlapping <code>48.4 s</code> across 26 mid-stream stages (40 total)."
+          data-zh-html="<strong>RoboDojo <code>classify_objects</code> 流式管线与实测时序。</strong> (a) 分段派发、回撤前瞻与本地 CPU Guard（点击右侧视频放大）。(b) 墙钟剖析：Streaming 耗时 <code>221.1 s</code> 对比 Serial <code>1,615.7 s</code>（<strong>7.31×</strong>），100% 成功并在 26 个流式并发阶段（共 40 个阶段）间重叠 <code>48.4 s</code> 云端推理。"
+        >
+          <strong>Streaming pipeline and rollout profile on RoboDojo <code>classify_objects</code>.</strong> (a) Staged dispatch, retraction lookahead, and local CPU Guard (click clip to enlarge). (b) Wall-clock timeline: Streaming finishes in <code>221.1 s</code> vs. <code>1,615.7 s</code> Serial (<strong>7.31×</strong>) at 100% success, overlapping <code>48.4 s</code> across 26 mid-stream stages (40 total).
+        </span>
+      </figcaption>
+    </figure>
+
+    <!-- ==================== SECTION 4: EVALUATION ACROSS FIVE BENCHMARKS ==================== -->
+    <article class="prose" id="experiments">
+      <h2
+        data-en="Evaluation across five benchmarks &amp; eight embodiments"
+        data-zh="跨五大仿真基准与八种本体的定量评测"
+      >
+        Evaluation across five benchmarks &amp; eight embodiments
+      </h2>
+
+      <p
+        data-en-html="We evaluate 165 tasks across five benchmarks spanning five physics engines (<strong>MuJoCo, SAPIEN-PhysX, Isaac-PhysX, Newton, libuipc</strong>) and eight embodiments (<strong>Franka, AgileX, mobile PandaOmron, ARX-X5, ARX-One, Genie Sim G1, Mobile G2-OmniPicker, and 20-DoF Wuji hands</strong>) on unmodified <strong>GPT-6.3-Astra</strong> with no policy training or task-specific prompt branching."
+        data-zh-html="我们在跨五类物理引擎（<strong>MuJoCo、SAPIEN-PhysX、Isaac-PhysX、Newton、libuipc</strong>）与八种本体（<strong>Franka、AgileX、移动 PandaOmron、ARX-X5、ARX-One、Genie Sim G1、Mobile G2-OmniPicker 及 20-DoF Wuji 灵巧手</strong>）的五大基准、165 项任务上以未微调 <strong>GPT-6.3-Astra</strong> 统一评测，零策略训练、无任务专属分支。"
+      >
+        We evaluate 165 tasks across five benchmarks spanning five physics engines (<strong>MuJoCo, SAPIEN-PhysX, Isaac-PhysX, Newton, libuipc</strong>) and eight embodiments (<strong>Franka, AgileX, mobile PandaOmron, ARX-X5, ARX-One, Genie Sim G1, Mobile G2-OmniPicker, and 20-DoF Wuji hands</strong>) on unmodified <strong>GPT-6.3-Astra</strong> with no policy training or task-specific prompt branching.
+      </p>
+
+      <h3
+        data-en="RoboDojo: #1 on the Agent Track &amp; 2.79× streaming speedup"
+        data-zh="RoboDojo：95.7% 登顶官方榜单与流式 2.79× 提速"
+      >
+        RoboDojo: #1 on the Agent Track &amp; 2.79× streaming speedup
+      </h3>
+
+      <p
+        data-en-html="On <strong>RoboDojo</strong> (14-DoF ARX-X5, strict no-task-tuning rules), <code>Serial</code> ranks <strong>#1 on the official Agent Track</strong> with an equal-weight average of <strong>96.73 Score / 95.65% SR</strong> (as of Dec 30, 2026). <code>Streaming</code> runs <strong>2.79×</strong> faster (<code>377.0 s</code> vs. <code>1,050.8 s</code> Serial median) at <strong>90.8%</strong> SR, finishing <strong>79.4% of episodes within 600 s</strong> (vs. <code>4.4%</code> Serial)."
+        data-zh-html="在严禁逐任务调优的 <strong>RoboDojo</strong>（14-DoF 双臂 ARX-X5）上，<code>Serial</code> 以四维等权 <strong>96.73 分 / 95.65% 成功率</strong>位列<strong>官方 Agent 赛道第一</strong>（截至 2026 年 12 月 30 日）。<code>Streaming</code> 提速 <strong>2.79×</strong>（<code>377.0 s</code> vs. Serial 中位 <code>1,050.8 s</code>），保持 <strong>90.8%</strong> 成功率，<strong>79.4% 回合在 600 s 内完赛</strong>（Serial 为 <code>4.4%</code>）。"
+      >
+        On <strong>RoboDojo</strong> (14-DoF ARX-X5, strict no-task-tuning rules), <code>Serial</code> ranks <strong>#1 on the official Agent Track</strong> with an equal-weight average of <strong>96.73 Score / 95.65% SR</strong> (as of Dec 30, 2026). <code>Streaming</code> runs <strong>2.79×</strong> faster (<code>377.0 s</code> vs. <code>1,050.8 s</code> Serial median) at <strong>90.8%</strong> SR, finishing <strong>79.4% of episodes within 600 s</strong> (vs. <code>4.4%</code> Serial).
+      </p>
+    </article>
+
+    <!-- SOFT WARM-STONE MAT 4.1: OFFICIAL ROBODOJO LEADERBOARD + FIGURE 4 DURATION + 6 CLIPS -->
+    <figure class="breakout">
+      <div class="fig-mat">
+        <div class="svg-chart-wrap rd-board-wrap">
+          <div class="svg-chart-head rd-board-head">
+            <div class="rd-board-title-group">
+              <span class="svg-chart-title" data-en="RoboDojo-Agent Official Leaderboard" data-zh="RoboDojo-Agent 官方总榜">RoboDojo-Agent Official Leaderboard</span>
+              <span class="rd-track-pill">AGENT TRACK</span>
+              <span class="rd-date-pill" data-en="As of Dec 30, 2026" data-zh="截至 2026-12-30">As of Dec 30, 2026</span>
+            </div>
+          </div>
+          <div class="rd-board-sub">
+            <span
+              data-en="Snapshot as of Dec 30, 2026. Sorted by Average (Score/SR%), equal-weight mean of Generalization, Precision, Long-Horizon, and Memory."
+              data-zh="榜单快照截至 2026 年 12 月 30 日；按综合平均分（Score/SR%）排序，为泛化、精度、长程、记忆四维等权均值。"
+            >Snapshot as of Dec 30, 2026. Sorted by Average (Score/SR%), equal-weight mean of Generalization, Precision, Long-Horizon, and Memory.</span>
+            <a
+              href="https://robodojo-benchmark.com/leaderboard#agent"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="rd-live-link"
+              data-en="Official live board ↗"
+              data-zh="官网实时榜单 ↗"
+            >Official live board ↗</a>
+          </div>
+
+          <div class="table-scroll">
+            <table class="rd-board-table">
+              <thead>
+                <tr>
+                  <th class="rd-col-rank">#</th>
+                  <th data-en="Solution" data-zh="方案">Solution</th>
+                  <th data-en="Contributor" data-zh="机构">Contributor</th>
+                  <th data-en="Backbone" data-zh="模型">Backbone</th>
+                  <th class="num-col rd-col-avg">Average ↓</th>
+                  <th class="num-col">Gen.</th>
+                  <th class="num-col">Prec.</th>
+                  <th class="num-col">Long-H.</th>
+                  <th class="num-col">Mem.</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="rd-row-top1">
+                  <td class="rd-col-rank"><span class="rd-medal is-gold">1</span></td>
+                  <td><strong>Galbot-RUA</strong></td>
+                  <td class="rd-col-org"><strong>GALBOT</strong></td>
+                  <td class="mono rd-col-model">GPT-6.3-Astra</td>
+                  <td class="num-col mono rd-col-avg"><strong>96.73/95.65%</strong></td>
+                  <td class="num-col mono">95.45/93.83%</td>
+                  <td class="num-col mono">97.70/97.50%</td>
+                  <td class="num-col mono">94.58/92.25%</td>
+                  <td class="num-col mono">99.17/99.00%</td>
+                </tr>
+                <tr>
+                  <td class="rd-col-rank"><span class="rd-medal is-silver">2</span></td>
+                  <td>GigaBrain-Harness</td>
+                  <td class="rd-col-org">GigaAI</td>
+                  <td class="mono rd-col-model">GPT-6.3-Astra</td>
+                  <td class="num-col mono rd-col-avg">93.86/92.48%</td>
+                  <td class="num-col mono">90.30/87.17%</td>
+                  <td class="num-col mono">90.47/90.00%</td>
+                  <td class="num-col mono">96.50/94.75%</td>
+                  <td class="num-col mono">98.17/98.00%</td>
+                </tr>
+                <tr>
+                  <td class="rd-col-rank"><span class="rd-medal is-bronze">3</span></td>
+                  <td>HERON-WorldRUA</td>
+                  <td class="rd-col-org">SCALABOT</td>
+                  <td class="mono rd-col-model">GPT-6.2-Astra</td>
+                  <td class="num-col mono rd-col-avg">85.87/82.81%</td>
+                  <td class="num-col mono">77.05/73.50%</td>
+                  <td class="num-col mono">81.23/79.25%</td>
+                  <td class="num-col mono">87.20/80.50%</td>
+                  <td class="num-col mono">98.00/98.00%</td>
+                </tr>
+                <tr>
+                  <td class="rd-col-rank">4</td>
+                  <td>KnowinAgent-Uni Lite</td>
+                  <td class="rd-col-org">KNOWIN</td>
+                  <td class="mono rd-col-model">GPT-6.3-Astra</td>
+                  <td class="num-col mono rd-col-avg">85.45/83.69%</td>
+                  <td class="num-col mono">81.84/79.33%</td>
+                  <td class="num-col mono">82.01/81.00%</td>
+                  <td class="num-col mono">86.76/83.75%</td>
+                  <td class="num-col mono">91.17/90.67%</td>
+                </tr>
+                <tr>
+                  <td class="rd-col-rank">5</td>
+                  <td>SOLVE-Base</td>
+                  <td class="rd-col-org">NVIDIA</td>
+                  <td class="mono rd-col-model">GPT-6.2-Astra</td>
+                  <td class="num-col mono rd-col-avg">74.78/69.52%</td>
+                  <td class="num-col mono">68.86/63.67%</td>
+                  <td class="num-col mono">64.67/59.00%</td>
+                  <td class="num-col mono">72.58/62.75%</td>
+                  <td class="num-col mono">93.00/92.67%</td>
+                </tr>
+                <tr>
+                  <td class="rd-col-rank">6</td>
+                  <td>Riemann-RUA</td>
+                  <td class="rd-col-org">Riemann Dynamics</td>
+                  <td class="mono rd-col-model">Riemann-RUA-27B</td>
+                  <td class="num-col mono rd-col-avg">62.16/54.34%</td>
+                  <td class="num-col mono">47.62/40.67%</td>
+                  <td class="num-col mono">71.60/67.50%</td>
+                  <td class="num-col mono">63.97/44.50%</td>
+                  <td class="num-col mono">65.43/64.67%</td>
+                </tr>
+                <tr>
+                  <td class="rd-col-rank">7</td>
+                  <td>ActBridge v1.0</td>
+                  <td class="rd-col-org">Yaowu Tech</td>
+                  <td class="mono rd-col-model">GPT-6.2-Sol</td>
+                  <td class="num-col mono rd-col-avg">43.48/29.21%</td>
+                  <td class="num-col mono">31.54/25.00%</td>
+                  <td class="num-col mono">28.22/14.75%</td>
+                  <td class="num-col mono">41.20/10.75%</td>
+                  <td class="num-col mono">72.95/66.33%</td>
+                </tr>
+                <tr>
+                  <td class="rd-col-rank">8</td>
+                  <td>GPT-6 Astra</td>
+                  <td class="rd-col-org">RoboDojo Team</td>
+                  <td class="mono rd-col-model">GPT-6-Astra</td>
+                  <td class="num-col mono rd-col-avg">27.63/20.36%</td>
+                  <td class="num-col mono">33.36/30.50%</td>
+                  <td class="num-col mono">12.65/4.00%</td>
+                  <td class="num-col mono">21.45/8.25%</td>
+                  <td class="num-col mono">43.04/38.67%</td>
+                </tr>
+                <tr>
+                  <td class="rd-col-rank">9</td>
+                  <td>DeepSeek V4.1 Flash</td>
+                  <td class="rd-col-org">RoboDojo Team</td>
+                  <td class="mono rd-col-model">DeepSeek V4.1</td>
+                  <td class="num-col mono rd-col-avg">2.12/0.84%</td>
+                  <td class="num-col mono">2.42/1.67%</td>
+                  <td class="num-col mono">1.75/0.00%</td>
+                  <td class="num-col mono">2.12/0.00%</td>
+                  <td class="num-col mono">2.17/1.67%</td>
+                </tr>
+                <tr>
+                  <td class="rd-col-rank">10</td>
+                  <td>GPT-5.5</td>
+                  <td class="rd-col-org">RoboDojo Team</td>
+                  <td class="mono rd-col-model">GPT-5.5</td>
+                  <td class="num-col mono rd-col-avg">0.70/0.42%</td>
+                  <td class="num-col mono">0.20/0.00%</td>
+                  <td class="num-col mono">0.42/0.00%</td>
+                  <td class="num-col mono">0.51/0.00%</td>
+                  <td class="num-col mono">1.67/1.67%</td>
+                </tr>
+                <tr class="rd-section-row">
+                  <td colspan="9" data-en="ROBODOJO-AGENT* · RULE DIFFERENCES · UNRANKED (TOP 5)" data-zh="ROBODOJO-AGENT* · 规则存在差异 · 未参与正式排名（前 5）">ROBODOJO-AGENT* · RULE DIFFERENCES · UNRANKED (TOP 5)</td>
+                </tr>
+                <tr class="rd-row-unranked">
+                  <td class="rd-col-rank">–</td>
+                  <td>HexaShell <span class="rd-rule-tag">*Rules differ</span></td>
+                  <td class="rd-col-org">HexaFuture</td>
+                  <td class="mono rd-col-model">GPT-6.2-Astra</td>
+                  <td class="num-col mono rd-col-avg">89.80/87.52%</td>
+                  <td class="num-col mono">83.72/80.00%</td>
+                  <td class="num-col mono">86.44/84.00%</td>
+                  <td class="num-col mono">89.71/86.75%</td>
+                  <td class="num-col mono">99.33/99.33%</td>
+                </tr>
+                <tr class="rd-row-unranked">
+                  <td class="rd-col-rank">–</td>
+                  <td>HyperBrain-RSI <span class="rd-rule-tag">*Rules differ</span></td>
+                  <td class="rd-col-org">Hyperplane Robotics</td>
+                  <td class="mono rd-col-model">GPT-6.2-Astra</td>
+                  <td class="num-col mono rd-col-avg">89.70/86.13%</td>
+                  <td class="num-col mono">84.83/79.50%</td>
+                  <td class="num-col mono">85.24/84.25%</td>
+                  <td class="num-col mono">90.56/82.75%</td>
+                  <td class="num-col mono">98.17/98.00%</td>
+                </tr>
+                <tr class="rd-row-unranked">
+                  <td class="rd-col-rank">–</td>
+                  <td>Mibot-RUA <span class="rd-rule-tag">*Rules differ</span></td>
+                  <td class="rd-col-org">Xiaomi Robotics</td>
+                  <td class="mono rd-col-model">GPT-6-Astra</td>
+                  <td class="num-col mono rd-col-avg">83.95/79.33%</td>
+                  <td class="num-col mono">75.07/69.84%</td>
+                  <td class="num-col mono">76.39/73.50%</td>
+                  <td class="num-col mono">87.09/77.00%</td>
+                  <td class="num-col mono">97.23/97.00%</td>
+                </tr>
+                <tr class="rd-row-unranked">
+                  <td class="rd-col-rank">–</td>
+                  <td>PyRUA-REAL <span class="rd-rule-tag">*Rules differ</span></td>
+                  <td class="rd-col-org">PKU DAGroup &amp; Engine AI</td>
+                  <td class="mono rd-col-model">GPT-6-Astra</td>
+                  <td class="num-col mono rd-col-avg">81.42/76.75%</td>
+                  <td class="num-col mono">60.65/55.33%</td>
+                  <td class="num-col mono">93.04/92.00%</td>
+                  <td class="num-col mono">84.62/73.00%</td>
+                  <td class="num-col mono">87.35/86.67%</td>
+                </tr>
+                <tr class="rd-row-unranked">
+                  <td class="rd-col-rank">–</td>
+                  <td>BennuFork <span class="rd-rule-tag">*Rules differ</span></td>
+                  <td class="rd-col-org">RoboScience</td>
+                  <td class="mono rd-col-model">MiMo-V2.6-Pro</td>
+                  <td class="num-col mono rd-col-avg">80.09/73.38%</td>
+                  <td class="num-col mono">70.77/65.00%</td>
+                  <td class="num-col mono">90.62/89.00%</td>
+                  <td class="num-col mono">73.41/56.50%</td>
+                  <td class="num-col mono">85.55/83.00%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Native Interactive Figure 4 (RoboDojo Duration Profiles) -->
+        <div class="nfig-subfig">
+          <div class="nfig" id="nfig-5"></div>
+          <figcaption class="fig-caption">
+            <span class="fig-num">FIGURE 4</span>
+            <span
+              data-en-html="<strong>RoboDojo Serial vs. Streaming duration profiles.</strong> Galbot-RUA Streaming reaches <strong>90.8%</strong> SR (vs. <strong>95.7%</strong> Serial) while cutting median duration <strong>2.79×</strong> (<code>377 s</code> vs. <code>1,051 s</code>) and lifting <code>≤ 600 s</code> completion from <code>4.4%</code> to <code>79.4%</code> (2.5×–3.5× faster across axes; hover any bar for exact metrics)."
+              data-zh-html="<strong>RoboDojo 串行与流式回合耗时对比。</strong> Galbot-RUA 流式模式在保持 <strong>90.8%</strong> 成功率（串行 <strong>95.7%</strong>）的同时，将中位耗时压缩 <strong>2.79×</strong>（<code>377 s</code> vs. <code>1,051 s</code>），<code>≤ 600 s</code> 完赛率由 <code>4.4%</code> 跃升至 <code>79.4%</code>，各维度均提速 2.5×–3.5×（悬停柱条查看精确数值）。"
+            >
+              <strong>RoboDojo Serial vs. Streaming duration profiles.</strong> Galbot-RUA Streaming reaches <strong>90.8%</strong> SR (vs. <strong>95.7%</strong> Serial) while cutting median duration <strong>2.79×</strong> (<code>377 s</code> vs. <code>1,051 s</code>) and lifting <code>≤ 600 s</code> completion from <code>4.4%</code> to <code>79.4%</code> (2.5×–3.5× faster across axes; hover any bar for exact metrics).
+            </span>
+          </figcaption>
+        </div>
+
+        <!-- 6 Representative Clickable RoboDojo Rollout Videos -->
+        <div class="svg-chart-wrap" style="margin-top:12px;">
+          <div
+            style="font-family: var(--font-display); font-size: 0.8rem; font-weight: 500; color: var(--muted); margin-bottom: 10px;"
+            data-en="Representative RoboDojo rollouts across precision, active perception, and deformable tasks (click any clip to enlarge):"
+            data-zh="RoboDojo 精密插装、主动感知与柔体操作代表性实录（点击任意视频放大审阅）："
+          >
+            Representative RoboDojo rollouts across precision, active perception, and deformable tasks (click any clip to enlarge):
+          </div>
+          <div class="sim-mini-grid" id="sim-grid-mount"></div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- SUBSECTION 4.2: GENERALIZATION ACROSS FOUR ADDITIONAL BENCHMARKS -->
+    <article class="prose">
+      <h3
+        data-en="Generalization across four additional benchmarks"
+        data-zh="跨平台多基准泛化：其余四大基准统一验证"
+      >
+        Generalization across four additional benchmarks
+      </h3>
+
+      <p
+        data-en-html="Across single-arm, bimanual, and mobile wall-clock timed benchmarks, <code>Streaming</code> raises both accuracy and speed: <strong>99.0%</strong> at <strong>4.45×</strong> on <strong>LIBERO-PRO</strong> (<code>98.7%</code> zero-edit on <code>GPT-6.2-Sol</code>), <strong>93.7%</strong> at <strong>3.56×</strong> on <strong>RoboTwin 2.0</strong>, and <strong>89.8%</strong> at <strong>1.72×</strong> on <strong>RoboCasa365</strong> (<strong>+17.8 pp</strong> over Serial under <code>N<sub>max</sub> = 100</code>)."
+        data-zh-html="在单臂、双臂与移动三项实时计时基准上，<code>Streaming</code> 兼得精度与速度：<strong>LIBERO-PRO</strong> <strong>99.0%</strong> / <strong>4.45×</strong>（零修改迁至 <code>GPT-6.2-Sol</code> 达 <code>98.7%</code>）；<strong>RoboTwin 2.0</strong> <strong>93.7%</strong> / <strong>3.56×</strong>；<strong>RoboCasa365</strong> <strong>89.8%</strong> / <strong>1.72×</strong>（<code>N<sub>max</sub> = 100</code> 下领先 Serial <strong>+17.8 pp</strong>）。"
+      >
+        Across single-arm, bimanual, and mobile wall-clock timed benchmarks, <code>Streaming</code> raises both accuracy and speed: <strong>99.0%</strong> at <strong>4.45×</strong> on <strong>LIBERO-PRO</strong> (<code>98.7%</code> zero-edit on <code>GPT-6.2-Sol</code>), <strong>93.7%</strong> at <strong>3.56×</strong> on <strong>RoboTwin 2.0</strong>, and <strong>89.8%</strong> at <strong>1.72×</strong> on <strong>RoboCasa365</strong> (<strong>+17.8 pp</strong> over Serial under <code>N<sub>max</sub> = 100</code>).
+      </p>
+
+      <p
+        data-en-html="On <strong>RoboColiseum II</strong> (four physics engines, Mobile G2, 20-DoF Wuji hands), zero-skill <code>Serial</code> scores <strong>59.33 eqPBW</strong> (<code>+20.02</code> over Direct, surpassing <code>GPT-Ada</code> at <code>58.40</code>), while <code>Streaming</code> reaches <strong>54.64 eqPBW</strong> (ahead of 81-skill <code>HexaShell</code> at <code>54.08</code>, and <strong>79.00</strong> on Precision) while cutting median wall-clock duration <strong>1.52×</strong> (<code>17.6</code> vs. <code>26.8 min</code>)."
+        data-zh-html="在 <strong>RoboColiseum II</strong>（四物理引擎、Mobile G2 与 20-DoF Wuji 灵巧手）上，零技能 <code>Serial</code> 取得 <strong>59.33 eqPBW</strong>（超基线 <code>+20.02</code>，领先 <code>GPT-Ada</code> 的 <code>58.40</code>）；<code>Streaming</code> 达到 <strong>54.64 eqPBW</strong>（仍领先 81 技能 <code>HexaShell</code> 的 <code>54.08</code>，且精密操作赛道达 <strong>79.00</strong>），并将中位墙钟耗时压缩 <strong>1.52×</strong>（<code>17.6</code> vs. <code>26.8 min</code>）。"
+      >
+        On <strong>RoboColiseum II</strong> (four physics engines, Mobile G2, 20-DoF Wuji hands), zero-skill <code>Serial</code> scores <strong>59.33 eqPBW</strong> (<code>+20.02</code> over Direct, surpassing <code>GPT-Ada</code> at <code>58.40</code>), while <code>Streaming</code> reaches <strong>54.64 eqPBW</strong> (ahead of 81-skill <code>HexaShell</code> at <code>54.08</code>, and <strong>79.00</strong> on Precision) while cutting median wall-clock duration <strong>1.52×</strong> (<code>17.6</code> vs. <code>26.8 min</code>).
+      </p>
+    </article>
+
+    <!-- SOFT WARM-STONE MAT 4.2A: LIBERO-PRO, ROBOTWIN 2.0, ROBOCASA365 DUAL-PANEL (SR + DURATION) + FIGURE 5 -->
+    <figure class="breakout">
+      <div class="fig-mat">
+        <div class="svg-chart-wrap">
+          <div class="svg-chart-head">
+            <div class="svg-chart-title" data-en="LIBERO-PRO, RoboTwin 2.0 &amp; RoboCasa365: Success Rate &amp; Wall-Clock Duration" data-zh="LIBERO-PRO、RoboTwin 2.0 与 RoboCasa365：成功率与中位耗时对比">LIBERO-PRO, RoboTwin 2.0 &amp; RoboCasa365: Success Rate &amp; Wall-Clock Duration</div>
+            <div class="svg-legend">
+              <span class="svg-leg-item"><i class="svg-swatch" style="background:#DCD9CE;border:1px solid #9B978B"></i>Direct-EEF</span>
+              <span class="svg-leg-item"><i class="svg-swatch" style="background:#6FA3B0;border:1px solid #256670"></i>Galbot-RUA (Serial)</span>
+              <span class="svg-leg-item" style="color:#1D56A8;font-weight:700;"><i class="svg-swatch" style="background:#1D56A8;border:1px solid #153F7D"></i>Galbot-RUA (Streaming)</span>
+            </div>
+          </div>
+
+          <div class="nf5-grid" style="margin-top:8px;">
+            <!-- Panel (a): Success Rate (%) & Gain vs. Direct-EEF -->
+            <div class="nf-card nf5-panel">
+              <div class="nf5-title" data-en="(a) Success Rate (%) ↑ &amp; Gain vs. Direct-EEF" data-zh="(a) 任务成功率 (%) ↑ 与相对 Direct-EEF 增益">(a) Success Rate (%) ↑ &amp; Gain vs. Direct-EEF</div>
+              <svg class="nfig-svg" viewBox="0 0 460 256" role="img" aria-label="Success rate and gain vs Direct-EEF across LIBERO-PRO, RoboTwin 2.0, and RoboCasa365">
+                <!-- Scale: 0..100% mapped to y=206..56 (150px => 1.50 px/%) for clean pill headroom above 100% -->
+                <g stroke="#E7E4DA" stroke-width="1">
+                  <line x1="46" y1="56" x2="448" y2="56" />
+                  <line x1="46" y1="93.5" x2="448" y2="93.5" />
+                  <line x1="46" y1="131" x2="448" y2="131" />
+                  <line x1="46" y1="168.5" x2="448" y2="168.5" />
+                </g>
+                <line x1="46" y1="56" x2="46" y2="206" stroke="#9A968B" stroke-width="1" />
+                <line x1="46" y1="206" x2="448" y2="206" stroke="#9A968B" stroke-width="1" />
+
+                <g font-family="JetBrains Mono, monospace" font-size="9.5" fill="#6E6C64" text-anchor="end">
+                  <text x="40" y="59.5">100%</text>
+                  <text x="40" y="97">75%</text>
+                  <text x="40" y="134.5">50%</text>
+                  <text x="40" y="172">25%</text>
+                  <text x="40" y="209.5">0%</text>
+                </g>
+
+                <!-- LIBERO-PRO (center x=116): 95.7 / 99.0 / 99.0 (+3.3pp vs. Direct-EEF) -->
+                <g>
+                  <rect class="nf-hover" data-tip="<strong>LIBERO-PRO</strong><br/>Direct-EEF: <b>95.7%</b> SR (241.9 s)" x="73" y="62.5" width="26" height="143.5" rx="2.5" fill="#DCD9CE" stroke="#9B978B" stroke-width="0.8" />
+                  <text x="86" y="57" font-family="JetBrains Mono, monospace" font-size="9.1" fill="#5E5D59" text-anchor="middle" paint-order="stroke" stroke="#FAF9F5" stroke-width="3.5" stroke-linejoin="round">95.7</text>
+
+                  <rect class="nf-hover" data-tip="<strong>LIBERO-PRO</strong><br/>Galbot-RUA (Serial): <b>99.0%</b> SR (+3.3 pp vs. Direct · 95.7 s)" x="103" y="57.5" width="26" height="148.5" rx="2.5" fill="#6FA3B0" stroke="#256670" stroke-width="0.8" />
+                  <text x="116" y="50.5" font-family="JetBrains Mono, monospace" font-size="9.3" font-weight="600" fill="#256670" text-anchor="middle" paint-order="stroke" stroke="#FAF9F5" stroke-width="3.5" stroke-linejoin="round">99.0</text>
+
+                  <rect class="nf-hover" data-tip="<strong>LIBERO-PRO</strong><br/>Galbot-RUA (Streaming): <b>99.0%</b> SR (+3.3 pp vs. Direct · 54.4 s · 4.45×)" x="133" y="57.5" width="26" height="148.5" rx="2.5" fill="#1D56A8" stroke="#153F7D" stroke-width="0.8" />
+                  <text x="146" y="50.5" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1D56A8" text-anchor="middle" paint-order="stroke" stroke="#FAF9F5" stroke-width="3.5" stroke-linejoin="round">99.0</text>
+                  <rect x="125" y="21" width="42" height="15.5" rx="4" fill="#EAF1FA" stroke="#B9CEE8" />
+                  <text x="146" y="31.8" font-family="JetBrains Mono, monospace" font-size="8.6" font-weight="700" fill="#1D56A8" text-anchor="middle">+3.3pp</text>
+
+                  <text x="116" y="225" font-family="DM Sans, sans-serif" font-size="10.8" font-weight="700" fill="#141413" text-anchor="middle">LIBERO-PRO</text>
+                  <text x="116" y="239" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#6E6C64" text-anchor="middle">7-DoF Franka</text>
+                </g>
+
+                <!-- RoboTwin 2.0 (center x=248): 80.0 / 90.0 / 93.7 (+13.7pp vs. Direct-EEF) -->
+                <g>
+                  <rect class="nf-hover" data-tip="<strong>RoboTwin 2.0</strong><br/>Direct-EEF: <b>80.0%</b> SR (359.3 s)" x="205" y="86.0" width="26" height="120.0" rx="2.5" fill="#DCD9CE" stroke="#9B978B" stroke-width="0.8" />
+                  <text x="218" y="80.5" font-family="JetBrains Mono, monospace" font-size="9.1" fill="#5E5D59" text-anchor="middle" paint-order="stroke" stroke="#FAF9F5" stroke-width="3.5">80.0</text>
+
+                  <rect class="nf-hover" data-tip="<strong>RoboTwin 2.0</strong><br/>Galbot-RUA (Serial): <b>90.0%</b> SR (+10.0 pp vs. Direct · 186.3 s)" x="235" y="71.0" width="26" height="135.0" rx="2.5" fill="#6FA3B0" stroke="#256670" stroke-width="0.8" />
+                  <text x="248" y="65.5" font-family="JetBrains Mono, monospace" font-size="9.3" font-weight="600" fill="#256670" text-anchor="middle" paint-order="stroke" stroke="#FAF9F5" stroke-width="3.5">90.0</text>
+
+                  <rect class="nf-hover" data-tip="<strong>RoboTwin 2.0</strong><br/>Galbot-RUA (Streaming): <b>93.7%</b> SR (+13.7 pp vs. Direct · +3.7 pp vs. Serial · 100.9 s)" x="265" y="65.5" width="26" height="140.5" rx="2.5" fill="#1D56A8" stroke="#153F7D" stroke-width="0.8" />
+                  <text x="278" y="60" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1D56A8" text-anchor="middle" paint-order="stroke" stroke="#FAF9F5" stroke-width="3.5">93.7</text>
+                  <rect x="254" y="30" width="48" height="15.5" rx="4" fill="#EAF1FA" stroke="#B9CEE8" />
+                  <text x="278" y="40.8" font-family="JetBrains Mono, monospace" font-size="8.6" font-weight="700" fill="#1D56A8" text-anchor="middle">+13.7pp</text>
+
+                  <text x="248" y="225" font-family="DM Sans, sans-serif" font-size="10.8" font-weight="700" fill="#141413" text-anchor="middle">RoboTwin 2.0</text>
+                  <text x="248" y="239" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#6E6C64" text-anchor="middle">14-DoF Bimanual</text>
+                </g>
+
+                <!-- RoboCasa365 (center x=380): 68.9 / 72.0 / 89.8 (+20.9pp vs. Direct-EEF) -->
+                <g>
+                  <rect class="nf-hover" data-tip="<strong>RoboCasa365</strong><br/>Direct-EEF: <b>68.9%</b> SR (554.7 s)" x="337" y="102.7" width="26" height="103.3" rx="2.5" fill="#DCD9CE" stroke="#9B978B" stroke-width="0.8" />
+                  <text x="350" y="97.2" font-family="JetBrains Mono, monospace" font-size="9.1" fill="#5E5D59" text-anchor="middle" paint-order="stroke" stroke="#FAF9F5" stroke-width="3.5">68.9</text>
+
+                  <rect class="nf-hover" data-tip="<strong>RoboCasa365</strong><br/>Galbot-RUA (Serial): <b>72.0%</b> SR (+3.1 pp vs. Direct · 524.1 s)" x="367" y="98.0" width="26" height="108.0" rx="2.5" fill="#6FA3B0" stroke="#256670" stroke-width="0.8" />
+                  <text x="380" y="92.5" font-family="JetBrains Mono, monospace" font-size="9.3" font-weight="600" fill="#256670" text-anchor="middle" paint-order="stroke" stroke="#FAF9F5" stroke-width="3.5">72.0</text>
+
+                  <rect class="nf-hover" data-tip="<strong>RoboCasa365</strong><br/>Galbot-RUA (Streaming): <b>89.8%</b> SR (+20.9 pp vs. Direct · +17.8 pp vs. Serial · 323.1 s)" x="397" y="71.3" width="26" height="134.7" rx="2.5" fill="#1D56A8" stroke="#153F7D" stroke-width="0.8" />
+                  <text x="410" y="65.5" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1D56A8" text-anchor="middle" paint-order="stroke" stroke="#FAF9F5" stroke-width="3.5">89.8</text>
+                  <rect x="386" y="35" width="48" height="15.5" rx="4" fill="#EAF1FA" stroke="#B9CEE8" />
+                  <text x="410" y="45.8" font-family="JetBrains Mono, monospace" font-size="8.6" font-weight="700" fill="#1D56A8" text-anchor="middle">+20.9pp</text>
+
+                  <text x="380" y="225" font-family="DM Sans, sans-serif" font-size="10.8" font-weight="700" fill="#141413" text-anchor="middle">RoboCasa365</text>
+                  <text x="380" y="239" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#6E6C64" text-anchor="middle">12-DoF · Nmax=100</text>
+                </g>
+              </svg>
+            </div>
+
+            <!-- Panel (b): Median Wall-Clock Duration (s) ↓ & Streaming Speedup -->
+            <div class="nf-card nf5-panel">
+              <div class="nf5-title" data-en="(b) Median Duration (s) ↓ &amp; Speedup vs. Direct-EEF" data-zh="(b) 中位墙钟耗时 (s) ↓ 与相对 Direct-EEF 加速">(b) Median Duration (s) ↓ &amp; Speedup vs. Direct-EEF</div>
+              <svg class="nfig-svg" viewBox="0 0 460 256" role="img" aria-label="Median wall-clock duration and speedup across LIBERO-PRO, RoboTwin 2.0, and RoboCasa365">
+                <!-- Scale: 0..600s mapped to y=206..56 (150px => 0.25 px/s) aligned with Panel (a) -->
+                <g stroke="#E7E4DA" stroke-width="1">
+                  <line x1="46" y1="56" x2="448" y2="56" />
+                  <line x1="46" y1="93.5" x2="448" y2="93.5" />
+                  <line x1="46" y1="131" x2="448" y2="131" />
+                  <line x1="46" y1="168.5" x2="448" y2="168.5" />
+                </g>
+                <line x1="46" y1="56" x2="46" y2="206" stroke="#9A968B" stroke-width="1" />
+                <line x1="46" y1="206" x2="448" y2="206" stroke="#9A968B" stroke-width="1" />
+
+                <g font-family="JetBrains Mono, monospace" font-size="9.5" fill="#6E6C64" text-anchor="end">
+                  <text x="40" y="59.5">600</text>
+                  <text x="40" y="97">450</text>
+                  <text x="40" y="134.5">300</text>
+                  <text x="40" y="172">150</text>
+                  <text x="40" y="209.5">0</text>
+                </g>
+
+                <!-- LIBERO-PRO: 241.9s / 95.7s / 54.4s (4.45x) -->
+                <g>
+                  <rect class="nf-hover" data-tip="<strong>LIBERO-PRO</strong><br/>Direct-EEF Median: <b>241.9 s</b> (1.00×)" x="73" y="145.5" width="26" height="60.5" rx="2.5" fill="#DCD9CE" stroke="#9B978B" stroke-width="0.8" />
+                  <text x="86" y="140" font-family="JetBrains Mono, monospace" font-size="9.0" fill="#5E5D59" text-anchor="middle" paint-order="stroke" stroke="#FAF9F5" stroke-width="3.5">242s</text>
+
+                  <rect class="nf-hover" data-tip="<strong>LIBERO-PRO</strong><br/>Galbot-RUA (Serial) Median: <b>95.7 s</b> (2.53× vs. Direct)" x="103" y="182.1" width="26" height="23.9" rx="2.5" fill="#6FA3B0" stroke="#256670" stroke-width="0.8" />
+                  <text x="116" y="176.5" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="600" fill="#256670" text-anchor="middle" paint-order="stroke" stroke="#FAF9F5" stroke-width="3.5">96s</text>
+
+                  <rect class="nf-hover" data-tip="<strong>LIBERO-PRO</strong><br/>Galbot-RUA (Streaming) Median: <b>54.4 s</b> (4.45× vs. Direct · 1.76× vs. Serial)" x="133" y="192.4" width="26" height="13.6" rx="2.5" fill="#1D56A8" stroke="#153F7D" stroke-width="0.8" />
+                  <text x="146" y="187" font-family="JetBrains Mono, monospace" font-size="9.3" font-weight="700" fill="#1D56A8" text-anchor="middle" paint-order="stroke" stroke="#FAF9F5" stroke-width="3.5">54s</text>
+                  <rect x="130" y="156" width="34" height="15.5" rx="4" fill="#EAF1FA" stroke="#B9CEE8" />
+                  <text x="147" y="166.8" font-family="JetBrains Mono, monospace" font-size="8.6" font-weight="700" fill="#1D56A8" text-anchor="middle">4.45×</text>
+
+                  <text x="116" y="225" font-family="DM Sans, sans-serif" font-size="10.8" font-weight="700" fill="#141413" text-anchor="middle">LIBERO-PRO</text>
+                  <text x="116" y="239" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#6E6C64" text-anchor="middle">1.76× vs. Serial</text>
+                </g>
+
+                <!-- RoboTwin 2.0: 359.3s / 186.3s / 100.9s (3.56x) -->
+                <g>
+                  <rect class="nf-hover" data-tip="<strong>RoboTwin 2.0</strong><br/>Direct-EEF Median: <b>359.3 s</b> (1.00×)" x="205" y="116.2" width="26" height="89.8" rx="2.5" fill="#DCD9CE" stroke="#9B978B" stroke-width="0.8" />
+                  <text x="218" y="111" font-family="JetBrains Mono, monospace" font-size="9.0" fill="#5E5D59" text-anchor="middle" paint-order="stroke" stroke="#FAF9F5" stroke-width="3.5">359s</text>
+
+                  <rect class="nf-hover" data-tip="<strong>RoboTwin 2.0</strong><br/>Galbot-RUA (Serial) Median: <b>186.3 s</b> (1.93× vs. Direct)" x="235" y="159.4" width="26" height="46.6" rx="2.5" fill="#6FA3B0" stroke="#256670" stroke-width="0.8" />
+                  <text x="248" y="154" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="600" fill="#256670" text-anchor="middle" paint-order="stroke" stroke="#FAF9F5" stroke-width="3.5">186s</text>
+
+                  <rect class="nf-hover" data-tip="<strong>RoboTwin 2.0</strong><br/>Galbot-RUA (Streaming) Median: <b>100.9 s</b> (3.56× vs. Direct · 1.85× vs. Serial)" x="265" y="180.8" width="26" height="25.2" rx="2.5" fill="#1D56A8" stroke="#153F7D" stroke-width="0.8" />
+                  <text x="278" y="175.5" font-family="JetBrains Mono, monospace" font-size="9.3" font-weight="700" fill="#1D56A8" text-anchor="middle" paint-order="stroke" stroke="#FAF9F5" stroke-width="3.5">101s</text>
+                  <rect x="264" y="145" width="34" height="15.5" rx="4" fill="#EAF1FA" stroke="#B9CEE8" />
+                  <text x="281" y="155.8" font-family="JetBrains Mono, monospace" font-size="8.6" font-weight="700" fill="#1D56A8" text-anchor="middle">3.56×</text>
+
+                  <text x="248" y="225" font-family="DM Sans, sans-serif" font-size="10.8" font-weight="700" fill="#141413" text-anchor="middle">RoboTwin 2.0</text>
+                  <text x="248" y="239" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#6E6C64" text-anchor="middle">1.85× vs. Serial</text>
+                </g>
+
+                <!-- RoboCasa365: 554.7s / 524.1s / 323.1s (1.72x) -->
+                <g>
+                  <rect class="nf-hover" data-tip="<strong>RoboCasa365</strong><br/>Direct-EEF Median: <b>554.7 s</b> (1.00×)" x="337" y="67.3" width="26" height="138.7" rx="2.5" fill="#DCD9CE" stroke="#9B978B" stroke-width="0.8" />
+                  <text x="350" y="62" font-family="JetBrains Mono, monospace" font-size="9.0" fill="#5E5D59" text-anchor="middle" paint-order="stroke" stroke="#FAF9F5" stroke-width="3.5">555s</text>
+
+                  <rect class="nf-hover" data-tip="<strong>RoboCasa365</strong><br/>Galbot-RUA (Serial) Median: <b>524.1 s</b> (1.06× vs. Direct)" x="367" y="75.0" width="26" height="131.0" rx="2.5" fill="#6FA3B0" stroke="#256670" stroke-width="0.8" />
+                  <text x="380" y="69.5" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="600" fill="#256670" text-anchor="middle" paint-order="stroke" stroke="#FAF9F5" stroke-width="3.5">524s</text>
+
+                  <rect class="nf-hover" data-tip="<strong>RoboCasa365</strong><br/>Galbot-RUA (Streaming) Median: <b>323.1 s</b> (1.72× vs. Direct · 1.62× vs. Serial)" x="397" y="125.2" width="26" height="80.8" rx="2.5" fill="#1D56A8" stroke="#153F7D" stroke-width="0.8" />
+                  <text x="410" y="119.8" font-family="JetBrains Mono, monospace" font-size="9.3" font-weight="700" fill="#1D56A8" text-anchor="middle" paint-order="stroke" stroke="#FAF9F5" stroke-width="3.5">323s</text>
+                  <rect x="396" y="91" width="34" height="15.5" rx="4" fill="#EAF1FA" stroke="#B9CEE8" />
+                  <text x="413" y="101.8" font-family="JetBrains Mono, monospace" font-size="8.6" font-weight="700" fill="#1D56A8" text-anchor="middle">1.72×</text>
+
+                  <text x="380" y="225" font-family="DM Sans, sans-serif" font-size="10.8" font-weight="700" fill="#141413" text-anchor="middle">RoboCasa365</text>
+                  <text x="380" y="239" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#6E6C64" text-anchor="middle">1.62× vs. Serial</text>
+                </g>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="nfig-subfig">
+          <div class="nfig" id="nfig-7"></div>
+          <figcaption class="fig-caption">
+            <span class="fig-num">FIGURE 5</span>
+            <span
+              data-en-html="<strong>Three-benchmark generalization and paired RoboCasa365 Guard diagnostic.</strong> Top: (a) success rate and (b) median wall-clock duration across LIBERO-PRO, RoboTwin 2.0, and RoboCasa365 (hover any bar for exact metrics). Bottom: (A) without Guard, a missed broccoli grasp cascades into blind transit and exhausts 100 calls; (B) local Gripper Check prunes transit immediately and finishes in 64 calls."
+              data-zh-html="<strong>三项基准跨本体泛化与 RoboCasa365 配对 Guard 诊断。</strong> 上图：(a) 任务成功率与 (b) 中位墙钟耗时对比（覆盖 LIBERO-PRO、RoboTwin 2.0 与 RoboCasa365，悬停柱条查看精确数值）。下图：(A) 未开启 Guard 时抓空西兰花后会盲目跨区运送并耗尽 100 轮上限；(B) 本地 Gripper Check 在抬升瞬间剪枝并以 64 轮完赛。"
+            >
+              <strong>Three-benchmark generalization and paired RoboCasa365 Guard diagnostic.</strong> Top: (a) success rate and (b) median wall-clock duration across LIBERO-PRO, RoboTwin 2.0, and RoboCasa365 (hover any bar for exact metrics). Bottom: (A) without Guard, a missed broccoli grasp cascades into blind transit and exhausts 100 calls; (B) local Gripper Check prunes transit immediately and finishes in 64 calls.
+            </span>
+          </figcaption>
+        </div>
+      </div>
+    </figure>
+
+    <!-- SOFT WARM-STONE MAT 4.2B: ROBOCOLISEUM II CHART (SERIAL + STREAMING) + LIVE VIDEO FIGURE 6 -->
+    <figure class="breakout">
+      <div class="fig-mat">
+        <div class="svg-chart-wrap" style="margin-bottom:12px;">
+          <div class="svg-chart-head">
+            <div class="svg-chart-title" data-en="RoboColiseum II Multi-Physics Benchmark (Equal-Weight eqPBW)" data-zh="RoboColiseum II 四物理引擎综合评分与分赛道对比（等权 eqPBW）">RoboColiseum II Multi-Physics Benchmark (Equal-Weight eqPBW)</div>
+            <div class="svg-legend">
+              <span class="svg-leg-item" style="color:#256670;font-weight:600;"><i class="svg-swatch" style="background:#6FA3B0;border:1px solid #256670"></i>Serial (59.33 · 26.8m)</span>
+              <span class="svg-leg-item" style="color:#1D56A8;font-weight:700;"><i class="svg-swatch" style="background:#1D56A8;border:1px solid #153F7D"></i>Streaming (54.64 · 17.6m · 1.52×)</span>
+              <span class="svg-leg-item"><i class="svg-swatch" style="background:#C9C7BC"></i><span data-en="Baselines" data-zh="基线方法">Baselines</span></span>
+            </div>
+          </div>
+
+          <svg class="chart-svg" viewBox="0 0 880 250" role="img" aria-label="RoboColiseum II overall and per-track eqPBW for Serial and Streaming">
+            <text x="16" y="18" font-family="JetBrains Mono, monospace" font-size="10.0" font-weight="600" fill="#7A7973">OVERALL SCORE (eqPBW · MEDIAN TIME)</text>
+
+            <g font-family="JetBrains Mono, monospace" font-size="9.7">
+              <text x="168" y="51" fill="#256670" font-weight="700" text-anchor="end">Galbot-RUA (Serial)</text>
+              <rect class="nf-hover" data-tip="<strong>Galbot-RUA (Serial)</strong><br/>Overall: <b>59.33 eqPBW</b><br/>Median duration: <b>26.8 min</b>" x="176" y="37" width="166.1" height="19" rx="3" fill="#6FA3B0" stroke="#256670" stroke-width="0.9" />
+              <text x="348" y="51" fill="#256670" font-weight="700">59.33</text>
+              <text x="385" y="51" fill="#6E6C64" font-size="9.0">(26.8m)</text>
+
+              <text x="168" y="85" fill="#5E5D59" text-anchor="end">OpenAI GPT-Ada</text>
+              <rect class="nf-hover" data-tip="<strong>OpenAI GPT-Ada</strong><br/>Overall: <b>58.40 eqPBW</b>" x="176" y="71" width="163.5" height="19" rx="3" fill="#B8B6AC" />
+              <text x="345" y="85" fill="#5E5D59">58.40</text>
+
+              <text x="168" y="119" fill="#1D56A8" font-weight="700" text-anchor="end">Galbot-RUA (Streaming)</text>
+              <rect class="nf-hover" data-tip="<strong>Galbot-RUA (Streaming)</strong><br/>Overall: <b>54.64 eqPBW</b><br/>Median duration: <b>17.6 min</b> (1.52× faster vs. Serial)" x="176" y="105" width="153.0" height="19" rx="3" fill="#1D56A8" stroke="#153F7D" stroke-width="0.9" />
+              <text x="335" y="119" fill="#1D56A8" font-weight="700">54.64</text>
+              <text x="372" y="119" fill="#1D56A8" font-size="8.8" font-weight="600">(17.6m · 1.52×)</text>
+
+              <text x="168" y="153" fill="#5E5D59" text-anchor="end">HexaShell (81 skills)</text>
+              <rect class="nf-hover" data-tip="<strong>HexaShell (81 skills)</strong><br/>Overall: <b>54.08 eqPBW</b>" x="176" y="139" width="151.4" height="19" rx="3" fill="#C9C7BC" />
+              <text x="333" y="153" fill="#5E5D59">54.08</text>
+
+              <text x="168" y="187" fill="#5E5D59" text-anchor="end">Auriga (task-agnostic)</text>
+              <rect class="nf-hover" data-tip="<strong>Auriga (task-agnostic)</strong><br/>Overall: <b>42.31 eqPBW</b>" x="176" y="173" width="118.5" height="19" rx="3" fill="#D7D5CB" />
+              <text x="300" y="187" fill="#5E5D59">42.31</text>
+
+              <text x="168" y="221" fill="#5E5D59" text-anchor="end">Direct (GPT-6.3-Astra)</text>
+              <rect class="nf-hover" data-tip="<strong>Direct (GPT-6.3-Astra)</strong><br/>Overall: <b>39.31 eqPBW</b>" x="176" y="207" width="110.1" height="19" rx="3" fill="#E3E1D7" stroke="#B8B6AC" stroke-width="0.7" />
+              <text x="292" y="221" fill="#5E5D59">39.31</text>
+            </g>
+
+            <line x1="466" y1="14" x2="466" y2="236" stroke="#E5E3DA" stroke-width="1" />
+
+            <text x="484" y="18" font-family="JetBrains Mono, monospace" font-size="10.0" font-weight="600" fill="#7A7973">BY TRACK: DIRECT · SERIAL · STREAMING</text>
+
+            <!-- Scale on right: score * 3.15 -->
+            <g font-family="JetBrains Mono, monospace">
+              <!-- Track 1: Precision (Isaac-PhysX) -->
+              <text x="484" y="38" fill="#141413" font-size="10.0" font-weight="700">Precision (Isaac-PhysX)</text>
+              <rect class="nf-hover" data-tip="<strong>Precision (Isaac-PhysX)</strong><br/>Direct: <b>63.35 eqPBW</b>" x="484" y="43" width="199.6" height="7" rx="1.8" fill="#DCD9CE" />
+              <text x="689" y="49.5" fill="#6E6C64" font-size="8.6">63.35</text>
+              <rect class="nf-hover" data-tip="<strong>Precision (Isaac-PhysX)</strong><br/>Galbot-RUA (Serial): <b>76.83 eqPBW</b> (+13.48)" x="484" y="52.5" width="242.0" height="7.5" rx="2" fill="#6FA3B0" />
+              <text x="732" y="59.2" fill="#256670" font-size="8.8" font-weight="700">76.83</text>
+              <rect class="nf-hover" data-tip="<strong>Precision (Isaac-PhysX)</strong><br/>Galbot-RUA (Streaming): <b>79.00 eqPBW</b> (+15.65)" x="484" y="62.5" width="248.9" height="8" rx="2" fill="#1D56A8" />
+              <text x="739" y="69.5" fill="#1D56A8" font-size="9.0" font-weight="700">79.00</text>
+
+              <!-- Track 2: Whole-Body (Mobile G2) -->
+              <text x="484" y="92" fill="#141413" font-size="10.0" font-weight="700">Whole-Body (Mobile G2)</text>
+              <rect class="nf-hover" data-tip="<strong>Whole-Body (Mobile G2)</strong><br/>Direct: <b>34.27 eqPBW</b>" x="484" y="97" width="108.0" height="7" rx="1.8" fill="#DCD9CE" />
+              <text x="598" y="103.5" fill="#6E6C64" font-size="8.6">34.27</text>
+              <rect class="nf-hover" data-tip="<strong>Whole-Body (Mobile G2)</strong><br/>Galbot-RUA (Serial): <b>63.62 eqPBW</b> (+29.35)" x="484" y="106.5" width="200.4" height="7.5" rx="2" fill="#6FA3B0" />
+              <text x="690" y="113.2" fill="#256670" font-size="8.8" font-weight="700">63.62</text>
+              <rect class="nf-hover" data-tip="<strong>Whole-Body (Mobile G2)</strong><br/>Galbot-RUA (Streaming): <b>63.50 eqPBW</b> (+29.23)" x="484" y="116.5" width="200.0" height="8" rx="2" fill="#1D56A8" />
+              <text x="690" y="123.5" fill="#1D56A8" font-size="9.0" font-weight="700">63.50</text>
+
+              <!-- Track 3: Cross-Embodiment (4 Robots) -->
+              <text x="484" y="146" fill="#141413" font-size="10.0" font-weight="700">Cross-Embodiment (4 Robots)</text>
+              <rect class="nf-hover" data-tip="<strong>Cross-Embodiment (4 Robots)</strong><br/>Direct: <b>41.44 eqPBW</b>" x="484" y="151" width="130.5" height="7" rx="1.8" fill="#DCD9CE" />
+              <text x="620" y="157.5" fill="#6E6C64" font-size="8.6">41.44</text>
+              <rect class="nf-hover" data-tip="<strong>Cross-Embodiment (4 Robots)</strong><br/>Galbot-RUA (Serial): <b>61.53 eqPBW</b> (+20.09)" x="484" y="160.5" width="193.8" height="7.5" rx="2" fill="#6FA3B0" />
+              <text x="684" y="167.2" fill="#256670" font-size="8.8" font-weight="700">61.53</text>
+              <rect class="nf-hover" data-tip="<strong>Cross-Embodiment (4 Robots)</strong><br/>Galbot-RUA (Streaming): <b>43.00 eqPBW</b> (+1.56)" x="484" y="170.5" width="135.5" height="8" rx="2" fill="#1D56A8" />
+              <text x="625" y="177.5" fill="#1D56A8" font-size="9.0" font-weight="700">43.00</text>
+
+              <!-- Track 4: 20-DoF Dexterous (libuipc) -->
+              <text x="484" y="200" fill="#141413" font-size="10.0" font-weight="700">20-DoF Dexterous (libuipc)</text>
+              <rect class="nf-hover" data-tip="<strong>20-DoF Dexterous (libuipc)</strong><br/>Direct: <b>18.16 eqPBW</b>" x="484" y="205" width="57.2" height="7" rx="1.8" fill="#DCD9CE" />
+              <text x="547" y="211.5" fill="#6E6C64" font-size="8.6">18.16</text>
+              <rect class="nf-hover" data-tip="<strong>20-DoF Dexterous (libuipc)</strong><br/>Galbot-RUA (Serial): <b>35.35 eqPBW</b> (+17.19)" x="484" y="214.5" width="111.4" height="7.5" rx="2" fill="#6FA3B0" />
+              <text x="601" y="221.2" fill="#256670" font-size="8.8" font-weight="700">35.35</text>
+              <rect class="nf-hover" data-tip="<strong>20-DoF Dexterous (libuipc)</strong><br/>Galbot-RUA (Streaming): <b>33.05 eqPBW</b> (+14.89)" x="484" y="224.5" width="104.1" height="8" rx="2" fill="#1D56A8" />
+              <text x="594" y="231.5" fill="#1D56A8" font-size="9.0" font-weight="700">33.05</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="nfig" id="nfig-6"></div>
+      </div>
+
+      <figcaption class="fig-caption">
+        <span class="fig-num">FIGURE 6</span>
+        <span
+          data-en-html="<strong>RoboColiseum II multi-physics results and zero-skill rollouts.</strong> Top: overall and per-track <code>eqPBW</code> across four physics engines (Serial <code>59.33</code> in <code>26.8 min</code>; Streaming <code>54.64</code> in <code>17.6 min</code>, <strong>1.52×</strong> faster; hover any bar for details). Bottom: live clips across (A) Precision block insertion (Isaac-PhysX), (B) Cross-embodiment manipulation (ARX-One), (C) Mobile G2 whole-body door opening, and (D) 20-DoF Wuji dexterous bowl stacking (click any clip to enlarge)."
+          data-zh-html="<strong>RoboColiseum II 多物理引擎评测结果与零技能实录。</strong> 上图：四物理引擎综合与分赛道 <code>eqPBW</code> 对比（Serial <code>59.33</code>，中位 <code>26.8 min</code>；Streaming <code>54.64</code>，中位 <code>17.6 min</code>，提速 <strong>1.52×</strong>；悬停柱条查看详情）。下图：(A) Isaac-PhysX 精密积木插装、(B) 跨构型机械臂操作（ARX-One）、(C) Mobile G2 移动全身开门与 (D) 20-DoF Wuji 灵巧手叠碗（点击任意视频放大查看）。"
+        >
+          <strong>RoboColiseum II multi-physics results and zero-skill rollouts.</strong> Top: overall and per-track <code>eqPBW</code> across four physics engines (Serial <code>59.33</code> in <code>26.8 min</code>; Streaming <code>54.64</code> in <code>17.6 min</code>, <strong>1.52×</strong> faster; hover any bar for details). Bottom: live clips across (A) Precision block insertion (Isaac-PhysX), (B) Cross-embodiment manipulation (ARX-One), (C) Mobile G2 whole-body door opening, and (D) 20-DoF Wuji dexterous bowl stacking (click any clip to enlarge).
+        </span>
+      </figcaption>
+    </figure>
+
+    <!-- ==================== SECTION 5: REAL-WORLD PHYSICAL AUTONOMY ==================== -->
+    <article class="prose" id="real-world">
+      <h2
+        data-en="Zero-shot real-world physical autonomy"
+        data-zh="真机零样本自主操作"
+      >
+        Zero-shot real-world physical autonomy
+      </h2>
+
+      <aside
+        class="sidenote"
+        id="sn-8"
+        data-en-html="<sup>8</sup> <u>ChArUco hand-eye calibration</u> keeps reprojection error below 2 mm on both Galbot G3 and ARX-X5 with depth disabled."
+        data-zh-html="<sup>8</sup> Galbot G3 与双臂 ARX-X5 均经 <u>ChArUco 手眼标定</u>（重投影误差 &lt; 2 mm），全流程关闭深度输入。"
+      >
+        <sup>8</sup> <u>ChArUco hand-eye calibration</u> keeps reprojection error below 2 mm on both Galbot G3 and ARX-X5 with depth disabled.
+      </aside>
+
+      <p
+        data-en-html="The same Python interface and <code>GPT-6.3-Astra</code> planner deploy zero-shot onto two physical robots using only calibrated multi-view RGB<a class=&quot;sn-ref&quot; href=&quot;#sn-8&quot; data-sn=&quot;sn-8&quot;>8</a>:"
+        data-zh-html="同一 Python 接口与 <code>GPT-6.3-Astra</code> 仅凭标定多视角纯 RGB 零样本上机<a class=&quot;sn-ref&quot; href=&quot;#sn-8&quot; data-sn=&quot;sn-8&quot;>8</a>："
+      >
+        The same Python interface and <code>GPT-6.3-Astra</code> planner deploy zero-shot onto two physical robots using only calibrated multi-view RGB<a class="sn-ref" href="#sn-8" data-sn="sn-8">8</a>:
+      </p>
+
+      <ul>
+        <li
+          data-en-html="<strong>Galbot G3:</strong> 8-stage <em>Making Breakfast</em> (9 min 24 s uncut: slotting soft toast, pressing lever, pouring juice, plating) and 4-stage <em>Cooking Rice</em> (6 min 04 s: RGB triangulation of a translucent cup in a glass bowl where depth fails)."
+          data-zh-html="<strong>Galbot G3：</strong>8 阶段 <em>Making Breakfast</em>（9 分 24 秒一镜到底：软吐司入槽、按杆、倒汁与盛盘）与 4 阶段 <em>Cooking Rice</em>（6 分 04 秒：在深度失效的透明玻璃碗内纯 RGB 三角化量杯舀米合盖）。"
+        >
+          <strong>Galbot G3:</strong> 8-stage <em>Making Breakfast</em> (9 min 24 s uncut: slotting soft toast, pressing lever, pouring juice, plating) and 4-stage <em>Cooking Rice</em> (6 min 04 s: RGB triangulation of a translucent cup in a glass bowl where depth fails).
+        </li>
+        <li
+          data-en-html="<strong>Dual-arm ARX-X5:</strong> Zero-skill transfer across <code>plug_in_charger</code> (idle left wrist parks for close-up alignment), <code>insert_key</code> (IK-triggered 90° mid-air handover), and <code>fill_egg_holder</code> (persistent slot tracking seating <code>4/4</code> fragile eggs intact)."
+          data-zh-html="<strong>双臂 ARX-X5：</strong>零技能迁移 <code>plug_in_charger</code>（空闲左腕近景对齐）、<code>insert_key</code>（IK 触发 90° 空中换手）与 <code>fill_egg_holder</code>（持久化槽位追踪完好装入 <code>4/4</code> 枚鸡蛋）。"
+        >
+          <strong>Dual-arm ARX-X5:</strong> Zero-skill transfer across <code>plug_in_charger</code> (idle left wrist parks for close-up alignment), <code>insert_key</code> (IK-triggered 90° mid-air handover), and <code>fill_egg_holder</code> (persistent slot tracking seating <code>4/4</code> fragile eggs intact).
+        </li>
+      </ul>
+    </article>
+
+    <!-- SOFT WARM-STONE MAT: UNCUT VARIABLE-SPEED HARDWARE PLAYER -->
+    <figure class="breakout">
+      <div class="fig-mat">
+        <div class="uncut-banner">
+          <div class="uncut-banner-main">
+            <div
+              class="uncut-banner-title"
+              data-en="Uncut Continuous Physical Rollouts (Zero Jump-Cuts)"
+              data-zh="一镜到底无跳切真机实录"
+            >
+              Uncut Continuous Physical Rollouts (Zero Jump-Cuts)
+            </div>
+            <div
+              class="uncut-banner-sub"
+              data-en="Variable-speed smoothing (~3–12×) during robot execution and sped-up playback during static VLM planning pauses, with synchronized real wall-clock telemetry below."
+              data-zh="物理执行段采用平滑动态变速（约 3–12×），云端规划静态等待段加速快进，底部实时同步真实物理时钟。"
+            >
+              Variable-speed smoothing (~3–12×) during robot execution and sped-up playback during static VLM planning pauses, with synchronized real wall-clock telemetry below.
+            </div>
+          </div>
+          <div class="uncut-legend">
+            <span class="legend-chip">
+              <i class="legend-swatch is-exec"></i>
+              <span data-en="⚡ Robot Execution (Variable Speed)" data-zh="⚡ 物理执行（动态变速）">⚡ Robot Execution (Variable Speed)</span>
+            </span>
+            <span class="legend-chip">
+              <i class="legend-swatch is-think"></i>
+              <span data-en="🧠 VLM Planning (Sped Up)" data-zh="🧠 云端规划（加速快进）">🧠 VLM Planning (Sped Up)</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="seg-bar" id="real-tabs" role="tablist" aria-label="Physical robot deployments"></div>
+
+        <div class="real-card is-g3" id="real-stage-card">
+          <div class="real-media">
+            <div id="real-cam-mount"></div>
+
+            <div class="real-player-hud">
+              <div class="hud-top-row">
+                <span class="hud-phase-badge mono" id="real-phase-badge">⚡ Executing · 4.0×</span>
+                <span class="hud-wall-clock mono" id="real-wall-clock">Real Wall-Clock: <b>00:00 / 09:24</b></span>
+              </div>
+
+              <div class="phase-track-wrap" id="real-phase-track" title="Click to seek across Thinking (amber) &amp; Execution (emerald) phases">
+                <div id="real-phase-segs"></div>
+                <div class="phase-playhead" id="real-phase-playhead" style="left:0%;"></div>
+              </div>
+
+              <div class="real-controls-row">
+                <button type="button" class="ctrl-btn" id="real-play-btn">❚❚ Pause</button>
+                <input type="range" class="ctrl-scrub" id="real-scrubber" min="0" max="1000" value="0" aria-label="Seek timeline" />
+                <span class="ctrl-clock mono" id="real-clock">00:00 / 00:36</span>
+                <button type="button" class="ctrl-btn mono" id="real-speed-btn" title="Playback rate multiplier">1.0×</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="real-meta" id="real-info-mount"></div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- ==================== SECTION 6: SUMMARY ==================== -->
+    <article class="prose" id="conclusion">
+      <h2
+        data-en="Summary"
+        data-zh="总结"
+      >
+        Summary
+      </h2>
+
+      <p
+        data-en-html="Galbot-RUA provides a single zero-training runtime for controlling robots with off-the-shelf VLMs through staged Python execution. By combining a persistent embodied code interface and shared KV prefix with streamed stage dispatch, retraction lookahead, and 10 Hz local CPU Guard checks, it delivers high-precision closed-loop control in Serial mode and <strong>3.0×</strong> faster wall-clock execution in Streaming mode across five simulation benchmarks and two physical robots."
+        data-zh-html="Galbot-RUA 为现成通用 VLM 提供了零策略训练的分段代码执行运行时。通过将持久化具身代码接口、共享 KV 前缀与流式分段派发、回撤前瞻及 10 Hz 本地 CPU Guard 校验结合，系统在同一套接口上兼顾了串行模式的高精度闭环控制与流式模式的 <strong>3.0×</strong> 实时加速，并在五大仿真基准与两套真实机器人上完成了统一验证。"
+      >
+        Galbot-RUA provides a single zero-training runtime for controlling robots with off-the-shelf VLMs through staged Python execution. By combining a persistent embodied code interface and shared KV prefix with streamed stage dispatch, retraction lookahead, and 10 Hz local CPU Guard checks, it delivers high-precision closed-loop control in Serial mode and <strong>3.0×</strong> faster wall-clock execution in Streaming mode across five simulation benchmarks and two physical robots.
+      </p>
+    </article>
+
+    <!-- ==================== SECTION 7: CITATION & BIBTEX ==================== -->
+    <section class="citation-section" id="citation">
+      <h2 data-en="Citation" data-zh="引用格式 (Citation)">Citation</h2>
+
+      <p class="cite-lead" data-en="Please cite this work as:" data-zh="如需引用本工作，请使用以下格式：">Please cite this work as:</p>
+      <div class="cite-box cite-text">
+Galbot Large Model Department, "Galbot-RUA: Staged Code Execution for Serial &amp; Streaming Robot-Use Agents", Galbot Research Blog, Dec 2026.
+      </div>
+
+      <p class="cite-lead" data-en="Or use the BibTeX citation:" data-zh="或使用 BibTeX 引用：">Or use the BibTeX citation:</p>
+      <div class="cite-box">
+        <div class="bibtex-head">
+          <span>bibtex</span>
+          <button type="button" class="copy-bib-btn" id="copy-bibtex-btn" data-en="Copy" data-zh="复制">Copy</button>
+        </div>
+        <pre class="bibtex-pre" id="bibtex-raw"><span class="b-type">@article</span>{galbot2026rua,
+  <span class="b-key">author</span>  = {<span class="b-val">Galbot Large Model Department</span>},
+  <span class="b-key">title</span>   = {<span class="b-val">Galbot-RUA: Staged Code Execution for Serial &amp; Streaming Robot-Use Agents</span>},
+  <span class="b-key">journal</span> = {<span class="b-val">Galbot Research Blog</span>},
+  <span class="b-key">year</span>    = {<span class="b-val">2026</span>},
+  <span class="b-key">month</span>   = {<span class="b-val">Dec</span>},
+  <span class="b-key">note</span>    = {<span class="b-val">Technical Report and Research Blog</span>}
+}</pre>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MINIMALIST FOOTER ==================== -->
+  <footer class="blog-footer">
+    <div class="footer-inner">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <img src="media/brand/galbot_logo.png" alt="GALBOT" class="brand-logo" style="height:12px;" />
+        <span>·</span>
+        <span data-en="Galbot Large Model Department" data-zh="银河通用大模型部 (Galbot Large Model Department)">Galbot Large Model Department</span>
+      </div>
+      <div data-en="Galbot-RUA Research Blog · December 2026" data-zh="Galbot-RUA 技术研究博客 · 2026 年 12 月">
+        Galbot-RUA Research Blog · December 2026
+      </div>
+    </div>
+  </footer>
+
+  <!-- Lightbox Modal for Simulation Clips, Embedded Figure Videos & High-Res Figures -->
+  <div class="modal-backdrop" id="sim-modal" role="dialog" aria-modal="true">
+    <div class="modal-box" id="modal-box" onclick="event.stopPropagation()">
+      <video id="modal-video" controls autoplay loop muted playsinline></video>
+      <img id="modal-image" alt="Enlarged figure" />
+      <div class="modal-foot">
+        <span class="mono" id="modal-title">Figure</span>
+        <button type="button" class="ctrl-btn" id="modal-close-btn">✕ Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="data.js?v=20261230j"></script>
+  <script src="native-figs.js?v=20261230j"></script>
+  <script src="app.js?v=20261230j"></script>
+</body>
+</html>
